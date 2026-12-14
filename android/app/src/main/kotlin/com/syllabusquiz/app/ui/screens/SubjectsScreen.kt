@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import com.syllabusquiz.app.MainActivity
 import com.syllabusquiz.app.R
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -284,7 +285,7 @@ fun SubjectsScreen(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(
-                drawerContainerColor = Color(0xFF0E1528),
+                drawerContainerColor = Color(0xFF0E1B30).copy(alpha = 0.90f),
                 drawerContentColor = Color.White,
                 modifier = Modifier.width(300.dp)
             ) {
@@ -306,7 +307,7 @@ fun SubjectsScreen(
                         color = Color.White.copy(alpha = 0.6f)
                     )
                     Spacer(Modifier.height(14.dp))
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
                     Spacer(Modifier.height(12.dp))
 
                     if (savedResults24h.isEmpty()) {
@@ -411,14 +412,14 @@ fun SubjectsScreen(
                         ),
                     cornerRadius = 16.dp,
                     borderColor = if (isAnnouncementActive) {
-                        Color(0xFF2DD4BF)
+                        Color(0xFF5EEAD4).copy(alpha = 0.75f)
                     } else {
-                        Color.White.copy(alpha = 0.14f)
+                        Color.White.copy(alpha = 0.28f)
                     },
                     containerColor = if (isAnnouncementActive) {
-                        Color(0xFF0D9488).copy(alpha = 0.26f)
+                        Color(0xFF0EA5E9).copy(alpha = 0.20f)
                     } else {
-                        Color.White.copy(alpha = 0.06f)
+                        Color.White.copy(alpha = 0.09f)
                     },
                     contentPadding = 12.dp
                 ) {
@@ -560,7 +561,7 @@ fun SubjectsScreen(
                 if (showAttemptsTab && uid.isNotBlank()) {
                     TabRow(
                         selectedTabIndex = selectedTab,
-                        containerColor = Color.White.copy(alpha = 0.04f),
+                        containerColor = Color.White.copy(alpha = 0.08f),
                         contentColor = Color.White,
                         indicator = { tabPositions ->
                             TabRowDefaults.SecondaryIndicator(
@@ -733,7 +734,8 @@ fun SubjectsScreen(
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 24.dp,
-                containerColor = Color(0xFF141C33),
+                borderColor = Color.White.copy(alpha = 0.38f),
+                containerColor = Color(0xFF12213A).copy(alpha = 0.86f),
                 contentPadding = 22.dp
             ) {
                 Text(
@@ -926,12 +928,13 @@ private fun SubjectDropdownCard(
 private fun GlassBadge(text: String) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = Color.White.copy(alpha = 0.1f)
+        color = Color.White.copy(alpha = 0.12f),
+        border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.30f))
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.9f),
+            color = Color.White.copy(alpha = 0.92f),
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }

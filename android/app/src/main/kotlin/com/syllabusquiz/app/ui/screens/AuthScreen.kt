@@ -64,13 +64,13 @@ fun AuthScreen(
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
-        focusedContainerColor = Color.White.copy(alpha = 0.05f),
-        unfocusedContainerColor = Color.White.copy(alpha = 0.04f),
+        unfocusedBorderColor = Color.White.copy(alpha = 0.30f),
+        focusedContainerColor = Color.White.copy(alpha = 0.09f),
+        unfocusedContainerColor = Color.White.copy(alpha = 0.06f),
         focusedTextColor = Color.White,
         unfocusedTextColor = Color.White,
         focusedLabelColor = MaterialTheme.colorScheme.primary,
-        unfocusedLabelColor = Color.White.copy(alpha = 0.65f)
+        unfocusedLabelColor = Color.White.copy(alpha = 0.72f)
     )
 
     Column(
@@ -87,7 +87,7 @@ fun AuthScreen(
             modifier = Modifier
                 .size(84.dp)
                 .clip(CircleShape)
-                .border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                .border(2.dp, Color.White.copy(alpha = 0.45f), CircleShape)
         )
         Spacer(modifier = Modifier.height(14.dp))
         Text(
@@ -204,7 +204,7 @@ fun AuthScreen(
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -212,7 +212,7 @@ fun AuthScreen(
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         strokeWidth = 2.dp
                     )
                 } else {

@@ -58,7 +58,7 @@ fun IntroScreen(onFinished: () -> Unit) {
                 brush = Brush.linearGradient(
                     colors = listOf(
                         Color(0xFFFFFFFF),
-                        Color(0xFFA5B4FC),
+                        Color(0xFF7DD3FC),
                         Color(0xFF5EEAD4)
                     )
                 )

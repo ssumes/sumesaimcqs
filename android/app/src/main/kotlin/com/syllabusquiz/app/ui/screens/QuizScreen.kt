@@ -310,13 +310,13 @@ fun QuizScreen(
                                 showFeedback && isCorrect -> Color(0xFF22C55E)
                                 showFeedback && isSelected && !isCorrect -> MaterialTheme.colorScheme.error
                                 isSelected -> MaterialTheme.colorScheme.primary
-                                else -> Color.White.copy(alpha = 0.16f)
+                                else -> Color.White.copy(alpha = 0.28f)
                             }
                             val containerColor = when {
                                 showFeedback && isCorrect -> Color(0xFF22C55E).copy(alpha = 0.16f)
                                 showFeedback && isSelected && !isCorrect -> MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
-                                isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                else -> Color.White.copy(alpha = 0.07f)
+                                isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                else -> Color.White.copy(alpha = 0.09f)
                             }
 
                             GlassCard(
@@ -365,8 +365,8 @@ fun QuizScreen(
                             GlassCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = 16.dp,
-                                containerColor = Color(0xFF0D9488).copy(alpha = 0.16f),
-                                borderColor = Color(0xFF2DD4BF).copy(alpha = 0.45f),
+                                containerColor = Color(0xFF14B8A6).copy(alpha = 0.16f),
+                                borderColor = Color(0xFF5EEAD4).copy(alpha = 0.55f),
                                 contentPadding = 14.dp
                             ) {
                                 Text(

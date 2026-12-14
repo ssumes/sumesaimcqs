@@ -296,7 +296,8 @@ class MainActivity : ComponentActivity() {
                             GlassCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = 24.dp,
-                                containerColor = Color(0xFF141C33),
+                                borderColor = Color.White.copy(alpha = 0.38f),
+                                containerColor = Color(0xFF12213A).copy(alpha = 0.86f),
                                 contentPadding = 22.dp
                             ) {
                                 Text(
@@ -320,11 +321,11 @@ class MainActivity : ComponentActivity() {
                                     shape = RoundedCornerShape(14.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                                        unfocusedBorderColor = Color.White.copy(alpha = 0.32f),
                                         focusedTextColor = Color.White,
                                         unfocusedTextColor = Color.White,
                                         focusedLabelColor = MaterialTheme.colorScheme.primary,
-                                        unfocusedLabelColor = Color.White.copy(alpha = 0.65f)
+                                        unfocusedLabelColor = Color.White.copy(alpha = 0.70f)
                                     ),
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -346,7 +347,7 @@ class MainActivity : ComponentActivity() {
                                             label = { Text(label) },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                                selectedLabelColor = Color.White
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                                             ),
                                             modifier = Modifier.weight(1f)
                                         )
@@ -430,7 +431,8 @@ class MainActivity : ComponentActivity() {
                             GlassCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = 24.dp,
-                                containerColor = Color(0xFF141C33),
+                                borderColor = Color.White.copy(alpha = 0.38f),
+                                containerColor = Color(0xFF12213A).copy(alpha = 0.86f),
                                 contentPadding = 22.dp
                             ) {
                                 Text(
