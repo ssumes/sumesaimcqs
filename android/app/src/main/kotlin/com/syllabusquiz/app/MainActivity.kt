@@ -1,5 +1,6 @@
 package com.syllabusquiz.app
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +19,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +78,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val prefs = getSharedPreferences("sumesaimcqs_prefs", Context.MODE_PRIVATE)
         val auth = FirebaseAuth.getInstance()
         val db = FirebaseFirestore.getInstance()
         val remoteConfig = FirebaseRemoteConfig.getInstance().apply {
@@ -89,6 +93,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             SumesaiTheme {
                 var flags by remember { mutableStateOf(FeatureFlags.fromRemoteConfig(remoteConfig)) }
+                var savedUserName by remember { mutableStateOf(prefs.getString("user_name", "").orEmpty()) }
+                var nameInput by remember { mutableStateOf("") }
                 var destination by remember {
                     mutableStateOf<AppDestination>(AppDestination.Intro)
                 }
@@ -156,6 +162,7 @@ class MainActivity : ComponentActivity() {
                                         db = db,
                                         uid = auth.currentUser?.uid.orEmpty(),
                                         userEmail = auth.currentUser?.email.orEmpty(),
+                                        userName = savedUserName,
                                         showAttemptsTab = flags.showAttemptsTab,
                                         announcementText = flags.announcementText,
                                         announcementPublishedAtMs = flags.announcementPublishedAtMs,
@@ -206,6 +213,70 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    if (savedUserName.isBlank() && destination !is AppDestination.Intro) {
+                        Dialog(
+                            onDismissRequest = {},
+                            properties = DialogProperties(
+                                dismissOnBackPress = false,
+                                dismissOnClickOutside = false
+                            )
+                        ) {
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 24.dp,
+                                containerColor = Color(0xFF141C33),
+                                contentPadding = 22.dp
+                            ) {
+                                Text(
+                                    text = "Welcome to sumesaimcqs!",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "Enter your name once so we can greet you.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.78f)
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                OutlinedTextField(
+                                    value = nameInput,
+                                    onValueChange = { nameInput = it },
+                                    label = { Text("Your Name") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                        unfocusedLabelColor = Color.White.copy(alpha = 0.65f)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(Modifier.height(18.dp))
+                                Button(
+                                    onClick = {
+                                        val clean = nameInput.trim()
+                                        if (clean.isNotEmpty()) {
+                                            prefs.edit().putString("user_name", clean).apply()
+                                            savedUserName = clean
+                                        }
+                                    },
+                                    enabled = nameInput.trim().isNotEmpty(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                ) {
+                                    Text("Continue", fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+
                     val hasUpdate = flags.latestVersionCode > BuildConfig.VERSION_CODE &&
                         flags.updateApkUrl.isNotBlank() &&
                         destination !is AppDestination.Intro &&
@@ -237,9 +308,7 @@ class MainActivity : ComponentActivity() {
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = flags.updateNotes.ifBlank {
-                                        "A new version of sumesaimcqs is released. Tap Yes to download and update now."
-                                    },
+                                    text = "A new update for sumesaimcqs is available. Tap Yes to update now.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White.copy(alpha = 0.8f)
                                 )

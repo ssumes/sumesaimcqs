@@ -97,6 +97,7 @@ fun SubjectsScreen(
     db: FirebaseFirestore,
     uid: String,
     userEmail: String,
+    userName: String = "",
     showAttemptsTab: Boolean = true,
     announcementText: String = "",
     announcementPublishedAtMs: Long = 0L,
@@ -191,9 +192,13 @@ fun SubjectsScreen(
                     Column {
                         Text("sumesaimcqs", fontWeight = FontWeight.ExtraBold)
                         Text(
-                            text = userEmail.ifBlank { "Guest Mode" },
+                            text = when {
+                                userName.isNotBlank() -> "Hi, $userName!"
+                                userEmail.isNotBlank() -> userEmail
+                                else -> "Welcome!"
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.65f)
+                            color = Color.White.copy(alpha = 0.72f)
                         )
                     }
                 },

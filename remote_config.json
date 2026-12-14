@@ -51,28 +51,28 @@
     },
     "latest_version_code": {
       "defaultValue": {
-        "value": "6"
+        "value": "7"
       },
       "description": "Latest released Android versionCode",
       "valueType": "NUMBER"
     },
     "latest_version_name": {
       "defaultValue": {
-        "value": "1.5.0"
+        "value": "1.6.0"
       },
       "description": "Latest released version name",
       "valueType": "STRING"
     },
     "update_apk_url": {
       "defaultValue": {
-        "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v1.5.0/sumesaimcqs-v1.5.0.apk"
+        "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v1.6.0/sumesaimcqs-v1.6.0.apk"
       },
       "description": "Direct HTTPS URL to the latest APK",
       "valueType": "STRING"
     },
     "update_notes": {
       "defaultValue": {
-        "value": "Added both Hinglish and Tanglish Reality Check remarks on the Result screen."
+        "value": ""
       },
       "description": "Release notes shown in the in-app update dialog",
       "valueType": "STRING"
