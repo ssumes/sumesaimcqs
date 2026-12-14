@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
             SumesaiTheme {
                 var flags by remember { mutableStateOf(FeatureFlags.fromRemoteConfig(remoteConfig)) }
                 var savedUserName by remember { mutableStateOf(prefs.getString("user_name", "").orEmpty()) }
+                var lastResultDetails by remember { mutableStateOf(prefs.getString("last_result_details", "").orEmpty()) }
                 var nameInput by remember { mutableStateOf("") }
                 var destination by remember {
                     mutableStateOf<AppDestination>(AppDestination.Intro)
@@ -164,6 +165,7 @@ class MainActivity : ComponentActivity() {
                                         uid = auth.currentUser?.uid.orEmpty(),
                                         userEmail = auth.currentUser?.email.orEmpty(),
                                         userName = savedUserName,
+                                        lastResultDetails = lastResultDetails,
                                         showAttemptsTab = flags.showAttemptsTab,
                                         announcementText = flags.announcementText,
                                         announcementPublishedAtMs = flags.announcementPublishedAtMs,
@@ -192,6 +194,9 @@ class MainActivity : ComponentActivity() {
                                             } else {
                                                 0
                                             }
+                                            val summary = "${current.subject.name}: $correctCount/$total ($pct%, neg=$negativeMarking)"
+                                            prefs.edit().putString("last_result_details", summary).apply()
+                                            lastResultDetails = summary
                                             scope.launch {
                                                 SheetLogger.logQuizResult(
                                                     userName = savedUserName,

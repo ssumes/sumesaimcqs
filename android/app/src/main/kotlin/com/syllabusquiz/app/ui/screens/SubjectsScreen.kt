@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -28,6 +29,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -54,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.syllabusquiz.app.analytics.SheetLogger
 import com.syllabusquiz.app.data.QuizAttempt
 import com.syllabusquiz.app.data.Subject
 import com.syllabusquiz.app.ui.components.GlassCard
@@ -98,6 +102,7 @@ fun SubjectsScreen(
     uid: String,
     userEmail: String,
     userName: String = "",
+    lastResultDetails: String = "",
     showAttemptsTab: Boolean = true,
     announcementText: String = "",
     announcementPublishedAtMs: Long = 0L,
@@ -111,6 +116,9 @@ fun SubjectsScreen(
     var isLoading by remember { mutableStateOf(true) }
     var isRefreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var suggestionInput by remember { mutableStateOf("") }
+    var isSendingSuggestion by remember { mutableStateOf(false) }
+    var suggestionStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     fun refreshData(silent: Boolean = false, fromPull: Boolean = false) {
@@ -278,6 +286,81 @@ fun SubjectsScreen(
                             }
                         )
                     }
+                }
+            }
+
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                cornerRadius = 16.dp,
+                contentPadding = 10.dp
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = suggestionInput,
+                        onValueChange = {
+                            suggestionInput = it
+                            suggestionStatus = null
+                        },
+                        placeholder = {
+                            Text(
+                                "Send a suggestion to admin...",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedPlaceholderColor = Color.White.copy(alpha = 0.5f),
+                            unfocusedPlaceholderColor = Color.White.copy(alpha = 0.5f)
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = {
+                            val text = suggestionInput.trim()
+                            if (text.isNotEmpty() && !isSendingSuggestion) {
+                                scope.launch {
+                                    isSendingSuggestion = true
+                                    val res = SheetLogger.sendSuggestion(
+                                        userName = userName,
+                                        suggestion = text,
+                                        resultDetails = lastResultDetails
+                                    )
+                                    isSendingSuggestion = false
+                                    if (res.isSuccess) {
+                                        suggestionInput = ""
+                                        suggestionStatus = "Thanks! Suggestion sent."
+                                    } else {
+                                        suggestionStatus = "Failed to send. Try again."
+                                    }
+                                }
+                            }
+                        },
+                        enabled = suggestionInput.trim().isNotEmpty() && !isSendingSuggestion
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send Suggestion",
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+                if (suggestionStatus != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = suggestionStatus!!,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                 }
             }
 
