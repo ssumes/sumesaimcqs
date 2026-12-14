@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,7 @@ import com.syllabusquiz.app.ui.screens.ResultScreen
 import com.syllabusquiz.app.ui.screens.SubjectsScreen
 import com.syllabusquiz.app.ui.theme.SumesaiTheme
 import com.syllabusquiz.app.update.InAppUpdater
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 sealed class AppDestination {
@@ -78,7 +80,7 @@ class MainActivity : ComponentActivity() {
         val remoteConfig = FirebaseRemoteConfig.getInstance().apply {
             setConfigSettingsAsync(
                 remoteConfigSettings {
-                    minimumFetchIntervalInSeconds = 60
+                    minimumFetchIntervalInSeconds = 40
                 }
             )
             setDefaultsAsync(R.xml.remote_config_defaults)
@@ -111,6 +113,15 @@ class MainActivity : ComponentActivity() {
                         override fun onError(error: FirebaseRemoteConfigException) = Unit
                     })
                     onDispose { registration.remove() }
+                }
+
+                LaunchedEffect(remoteConfig) {
+                    while (true) {
+                        delay(40_000L)
+                        remoteConfig.fetchAndActivate().addOnCompleteListener {
+                            flags = FeatureFlags.fromRemoteConfig(remoteConfig)
+                        }
+                    }
                 }
 
                 GlassyBackground(modifier = Modifier.fillMaxSize()) {

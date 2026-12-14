@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -38,6 +37,7 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +57,7 @@ import com.google.firebase.firestore.Query
 import com.syllabusquiz.app.data.QuizAttempt
 import com.syllabusquiz.app.data.Subject
 import com.syllabusquiz.app.ui.components.GlassCard
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -107,13 +108,19 @@ fun SubjectsScreen(
     var attempts by remember { mutableStateOf<List<QuizAttempt>>(emptyList()) }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
     var isLoading by remember { mutableStateOf(true) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    fun refreshData() {
+    fun refreshData(silent: Boolean = false, fromPull: Boolean = false) {
         scope.launch {
-            isLoading = true
-            error = null
+            if (fromPull) {
+                isRefreshing = true
+                error = null
+            } else if (!silent) {
+                isLoading = true
+                error = null
+            }
             try {
                 val subjectSnap = db.collection("subjects")
                     .orderBy("name", Query.Direction.ASCENDING)
@@ -150,15 +157,25 @@ fun SubjectsScreen(
                     }
                 }
             } catch (e: Exception) {
-                error = e.localizedMessage ?: "Failed to load quizzes"
+                if (!silent) {
+                    error = e.localizedMessage ?: "Failed to load quizzes"
+                }
             } finally {
-                isLoading = false
+                if (fromPull) {
+                    isRefreshing = false
+                } else if (!silent) {
+                    isLoading = false
+                }
             }
         }
     }
 
     LaunchedEffect(Unit) {
-        refreshData()
+        refreshData(silent = false)
+        while (true) {
+            delay(40_000L)
+            refreshData(silent = true)
+        }
     }
 
     Scaffold(
@@ -181,9 +198,6 @@ fun SubjectsScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { refreshData() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh")
-                    }
                     if (uid.isNotBlank()) {
                         IconButton(onClick = onSignOut) {
                             Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Sign Out")
@@ -290,109 +304,117 @@ fun SubjectsScreen(
                 selectedTab = 0
             }
 
-            when {
-                isLoading -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                error != null -> {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        GlassCard {
-                            Text(
-                                text = error!!,
-                                color = MaterialTheme.colorScheme.error
-                            )
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { refreshData(silent = false, fromPull = true) },
+                modifier = Modifier.weight(1f)
+            ) {
+                when {
+                    isLoading -> {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                         }
                     }
-                }
-                selectedTab == 0 -> {
-                    if (subjects.isEmpty()) {
+                    error != null -> {
                         Box(
                             Modifier
                                 .fillMaxSize()
                                 .padding(24.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            GlassCard {
                                 Text(
-                                    text = "No subjects published yet",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = "Provide a syllabus to generate quizzes and they will appear here automatically.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.7f)
-                                )
-                            }
-                        }
-                    } else {
-                        val groups = remember(subjects) { groupSubjectsByCourse(subjects) }
-                        LazyColumn(
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            items(groups, key = { it.groupName }) { group ->
-                                val isExpanded = expandedGroups[group.groupName] ?: false
-                                SubjectDropdownCard(
-                                    group = group,
-                                    expanded = isExpanded,
-                                    onToggleExpand = {
-                                        expandedGroups[group.groupName] = !isExpanded
-                                    },
-                                    onStartQuiz = onStartQuiz
+                                    text = error!!,
+                                    color = MaterialTheme.colorScheme.error
                                 )
                             }
                         }
                     }
-                }
-                else -> {
-                    if (attempts.isEmpty()) {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            GlassCard(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = "No quiz attempts yet. Pick a subject to start!",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.7f)
-                                )
-                            }
-                        }
-                    } else {
-                        LazyColumn(
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(attempts) { attempt ->
+                    selectedTab == 0 -> {
+                        if (subjects.isEmpty()) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                                     Text(
-                                        text = attempt.subjectName,
+                                        text = "No subjects published yet",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color.White
                                     )
-                                    Spacer(Modifier.height(4.dp))
+                                    Spacer(Modifier.height(6.dp))
                                     Text(
-                                        text = if (attempt.completed) {
-                                            "Score: ${attempt.score} / ${attempt.totalQuestions}"
-                                        } else {
-                                            "In Progress (${attempt.score} / ${attempt.totalQuestions})"
-                                        },
+                                        text = "Provide a syllabus to generate quizzes and they will appear here automatically.",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.secondary
+                                        color = Color.White.copy(alpha = 0.7f)
                                     )
+                                }
+                            }
+                        } else {
+                            val groups = remember(subjects) { groupSubjectsByCourse(subjects) }
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                items(groups, key = { it.groupName }) { group ->
+                                    val isExpanded = expandedGroups[group.groupName] ?: false
+                                    SubjectDropdownCard(
+                                        group = group,
+                                        expanded = isExpanded,
+                                        onToggleExpand = {
+                                            expandedGroups[group.groupName] = !isExpanded
+                                        },
+                                        onStartQuiz = onStartQuiz
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        if (attempts.isEmpty()) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = "No quiz attempts yet. Pick a subject to start!",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color.White.copy(alpha = 0.7f)
+                                    )
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(attempts) { attempt ->
+                                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                        Text(
+                                            text = attempt.subjectName,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = if (attempt.completed) {
+                                                "Score: ${attempt.score} / ${attempt.totalQuestions}"
+                                            } else {
+                                                "In Progress (${attempt.score} / ${attempt.totalQuestions})"
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
                                 }
                             }
                         }

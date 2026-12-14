@@ -1,72 +1,100 @@
 {
   "parameters": {
     "require_login": {
-      "defaultValue": { "value": "false" },
+      "defaultValue": {
+        "value": "false"
+      },
       "description": "Require users to sign in before accessing quizzes",
       "valueType": "BOOLEAN"
     },
     "enable_negative_marking_prompt": {
-      "defaultValue": { "value": "true" },
+      "defaultValue": {
+        "value": "true"
+      },
       "description": "Show the -0.25 negative marking choice before starting a quiz",
       "valueType": "BOOLEAN"
     },
     "show_projected_grade": {
-      "defaultValue": { "value": "true" },
+      "defaultValue": {
+        "value": "true"
+      },
       "description": "Show the Projected End-Term Grade card on the Result screen",
       "valueType": "BOOLEAN"
     },
     "show_hinglish_roast": {
-      "defaultValue": { "value": "true" },
+      "defaultValue": {
+        "value": "true"
+      },
       "description": "Show the Hinglish Reality Check comment on the Result screen",
       "valueType": "BOOLEAN"
     },
     "show_attempts_tab": {
-      "defaultValue": { "value": "true" },
+      "defaultValue": {
+        "value": "true"
+      },
       "description": "Show the My Attempts history tab on the Subjects screen",
       "valueType": "BOOLEAN"
     },
     "show_explanation": {
-      "defaultValue": { "value": "true" },
+      "defaultValue": {
+        "value": "true"
+      },
       "description": "Show answer explanations during the quiz",
       "valueType": "BOOLEAN"
     },
     "show_watermark": {
-      "defaultValue": { "value": "true" },
+      "defaultValue": {
+        "value": "true"
+      },
       "description": "Show the made by sumes bottom watermark",
       "valueType": "BOOLEAN"
     },
     "latest_version_code": {
-      "defaultValue": { "value": "4" },
+      "defaultValue": {
+        "value": "5"
+      },
       "description": "Latest released Android versionCode",
       "valueType": "NUMBER"
     },
     "latest_version_name": {
-      "defaultValue": { "value": "1.3.0" },
+      "defaultValue": {
+        "value": "1.4.0"
+      },
       "description": "Latest released version name",
       "valueType": "STRING"
     },
     "update_apk_url": {
-      "defaultValue": { "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v1.3.0/sumesaimcqs-v1.3.0.apk" },
+      "defaultValue": {
+        "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v1.4.0/sumesaimcqs-v1.4.0.apk"
+      },
       "description": "Direct HTTPS URL to the latest APK",
       "valueType": "STRING"
     },
     "update_notes": {
-      "defaultValue": { "value": "Added top Announcement banner (auto-expires after 5 hours)." },
+      "defaultValue": {
+        "value": "Auto-reloads quizzes, announcements, and Remote Config in the background every 40 seconds."
+      },
       "description": "Release notes shown in the in-app update dialog",
       "valueType": "STRING"
     },
     "force_update": {
-      "defaultValue": { "value": "false" },
+      "defaultValue": {
+        "value": "false"
+      },
       "description": "Require the user to update before continuing",
       "valueType": "BOOLEAN"
     },
     "announcement_text": {
-      "defaultValue": { "value": "" },
+      "defaultValue": {
+        "value": "Whenever the app prompts an update, do update it to experience the new features! - Admin"
+      },
       "description": "Admin announcement message shown at the top for 5 hours",
       "valueType": "STRING"
     },
     "announcement_published_at_ms": {
-      "defaultValue": { "value": "0" },
+      "defaultValue": {
+        "value": "1797259198769"
+      },
       "description": "Epoch milliseconds when the announcement was published",
       "valueType": "NUMBER"
     }
