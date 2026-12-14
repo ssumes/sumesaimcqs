@@ -6,15 +6,34 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.remoteconfig.ConfigUpdate
@@ -24,6 +43,7 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfigException
 import com.google.firebase.remoteconfig.remoteConfigSettings
 import com.syllabusquiz.app.config.FeatureFlags
 import com.syllabusquiz.app.data.Subject
+import com.syllabusquiz.app.ui.components.GlassCard
 import com.syllabusquiz.app.ui.components.GlassyBackground
 import com.syllabusquiz.app.ui.components.MadeBySumesWatermark
 import com.syllabusquiz.app.ui.screens.AuthScreen
@@ -32,6 +52,8 @@ import com.syllabusquiz.app.ui.screens.QuizScreen
 import com.syllabusquiz.app.ui.screens.ResultScreen
 import com.syllabusquiz.app.ui.screens.SubjectsScreen
 import com.syllabusquiz.app.ui.theme.SumesaiTheme
+import com.syllabusquiz.app.update.InAppUpdater
+import kotlinx.coroutines.launch
 
 sealed class AppDestination {
     data object Intro : AppDestination()
@@ -68,6 +90,12 @@ class MainActivity : ComponentActivity() {
                 var destination by remember {
                     mutableStateOf<AppDestination>(AppDestination.Intro)
                 }
+                var dismissUpdateDialog by remember { mutableStateOf(false) }
+                var isDownloadingUpdate by remember { mutableStateOf(false) }
+                var downloadProgress by remember { mutableIntStateOf(0) }
+                var updateError by remember { mutableStateOf<String?>(null) }
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
 
                 DisposableEffect(remoteConfig) {
                     remoteConfig.fetchAndActivate().addOnCompleteListener {
@@ -162,6 +190,111 @@ class MainActivity : ComponentActivity() {
                         }
                         if (flags.showWatermark) {
                             MadeBySumesWatermark()
+                        }
+                    }
+
+                    val hasUpdate = flags.latestVersionCode > BuildConfig.VERSION_CODE &&
+                        flags.updateApkUrl.isNotBlank() &&
+                        destination !is AppDestination.Intro &&
+                        (!dismissUpdateDialog || flags.forceUpdate)
+
+                    if (hasUpdate) {
+                        Dialog(
+                            onDismissRequest = {
+                                if (!flags.forceUpdate && !isDownloadingUpdate) {
+                                    dismissUpdateDialog = true
+                                }
+                            },
+                            properties = DialogProperties(
+                                dismissOnBackPress = !flags.forceUpdate && !isDownloadingUpdate,
+                                dismissOnClickOutside = !flags.forceUpdate && !isDownloadingUpdate
+                            )
+                        ) {
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 24.dp,
+                                containerColor = Color(0xFF141C33),
+                                contentPadding = 22.dp
+                            ) {
+                                Text(
+                                    text = "Update Available (v${flags.latestVersionName})",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = flags.updateNotes.ifBlank {
+                                        "A new version of sumesaimcqs is released. Tap Yes to download and update now."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.8f)
+                                )
+                                if (isDownloadingUpdate) {
+                                    Spacer(Modifier.height(16.dp))
+                                    LinearProgressIndicator(
+                                        progress = { downloadProgress / 100f },
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        trackColor = Color.White.copy(alpha = 0.14f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(50))
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = "Downloading update... $downloadProgress%",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                                if (updateError != null) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        text = updateError!!,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                Spacer(Modifier.height(18.dp))
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            isDownloadingUpdate = true
+                                            updateError = null
+                                            downloadProgress = 0
+                                            val res = InAppUpdater.downloadAndInstallApk(
+                                                context = context,
+                                                apkUrl = flags.updateApkUrl,
+                                                onProgress = { downloadProgress = it }
+                                            )
+                                            isDownloadingUpdate = false
+                                            res.onFailure {
+                                                updateError = it.localizedMessage ?: "Failed to download update"
+                                            }
+                                        }
+                                    },
+                                    enabled = !isDownloadingUpdate,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                ) {
+                                    Text(if (isDownloadingUpdate) "Downloading..." else "Yes, Update Now")
+                                }
+                                if (!flags.forceUpdate && !isDownloadingUpdate) {
+                                    Spacer(Modifier.height(8.dp))
+                                    OutlinedButton(
+                                        onClick = { dismissUpdateDialog = true },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(46.dp)
+                                    ) {
+                                        Text("Later")
+                                    }
+                                }
+                            }
                         }
                     }
                 }

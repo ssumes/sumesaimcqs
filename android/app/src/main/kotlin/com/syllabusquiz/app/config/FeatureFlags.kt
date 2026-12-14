@@ -9,7 +9,12 @@ data class FeatureFlags(
     val showHinglishRoast: Boolean = true,
     val showAttemptsTab: Boolean = true,
     val showExplanation: Boolean = true,
-    val showWatermark: Boolean = true
+    val showWatermark: Boolean = true,
+    val latestVersionCode: Long = 2L,
+    val latestVersionName: String = "1.1.0",
+    val updateApkUrl: String = "",
+    val updateNotes: String = "",
+    val forceUpdate: Boolean = false
 ) {
     companion object {
         fun fromRemoteConfig(rc: FirebaseRemoteConfig): FeatureFlags = FeatureFlags(
@@ -19,7 +24,12 @@ data class FeatureFlags(
             showHinglishRoast = rc.getBoolean("show_hinglish_roast"),
             showAttemptsTab = rc.getBoolean("show_attempts_tab"),
             showExplanation = rc.getBoolean("show_explanation"),
-            showWatermark = rc.getBoolean("show_watermark")
+            showWatermark = rc.getBoolean("show_watermark"),
+            latestVersionCode = rc.getLong("latest_version_code"),
+            latestVersionName = rc.getString("latest_version_name"),
+            updateApkUrl = rc.getString("update_apk_url"),
+            updateNotes = rc.getString("update_notes"),
+            forceUpdate = rc.getBoolean("force_update")
         )
     }
 }

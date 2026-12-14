@@ -67,11 +67,14 @@ async function publishQuizJson(jsonPath, existingSubjectId) {
     },
   ];
 
+  const keptNames = new Set();
   for (const q of quiz.questions) {
     const qId = `q${String(q.questionNumber).padStart(2, "0")}`;
+    const docName = `${basePath}/subjects/${subjectId}/questions/${qId}`;
+    keptNames.add(docName);
     writes.push({
       update: {
-        name: `${basePath}/subjects/${subjectId}/questions/${qId}`,
+        name: docName,
         fields: toFirestoreFields({
           questionNumber: q.questionNumber,
           prompt: q.prompt,
@@ -85,6 +88,21 @@ async function publishQuizJson(jsonPath, existingSubjectId) {
         }),
       },
     });
+  }
+
+  if (existingSubjectId) {
+    const listRes = await fetch(
+      `https://firestore.googleapis.com/v1/${basePath}/subjects/${subjectId}/questions?pageSize=200`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (listRes.ok) {
+      const listJson = await listRes.json();
+      for (const doc of listJson.documents ?? []) {
+        if (!keptNames.has(doc.name)) {
+          writes.push({ delete: doc.name });
+        }
+      }
+    }
   }
 
   const res = await fetch(

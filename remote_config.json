@@ -34,6 +34,31 @@
       "defaultValue": { "value": "true" },
       "description": "Show the made by sumes bottom watermark",
       "valueType": "BOOLEAN"
+    },
+    "latest_version_code": {
+      "defaultValue": { "value": "2" },
+      "description": "Latest released Android versionCode",
+      "valueType": "NUMBER"
+    },
+    "latest_version_name": {
+      "defaultValue": { "value": "1.1.0" },
+      "description": "Latest released version name",
+      "valueType": "STRING"
+    },
+    "update_apk_url": {
+      "defaultValue": { "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v1.1.0/sumesaimcqs-v1.1.0.apk" },
+      "description": "Direct HTTPS URL to the latest APK",
+      "valueType": "STRING"
+    },
+    "update_notes": {
+      "defaultValue": { "value": "" },
+      "description": "Release notes shown in the in-app update dialog",
+      "valueType": "STRING"
+    },
+    "force_update": {
+      "defaultValue": { "value": "false" },
+      "description": "Require the user to update before continuing",
+      "valueType": "BOOLEAN"
     }
   }
 }
