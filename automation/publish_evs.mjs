@@ -49,17 +49,31 @@ async function publishUnit(token, unit) {
   ];
   for (const q of unit.questions) {
     const qId = `q${String(q.questionNumber).padStart(2, "0")}`;
+    const opts = [
+      { key: "A", text: q.optionA },
+      { key: "B", text: q.optionB },
+      { key: "C", text: q.optionC },
+      { key: "D", text: q.optionD },
+    ];
+    const correctText = opts.find((o) => o.key === q.correctOption)?.text ?? q.optionA;
+    for (let i = opts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [opts[i], opts[j]] = [opts[j], opts[i]];
+    }
+    const letters = ["A", "B", "C", "D"];
+    const newCorrect = letters[opts.findIndex((o) => o.text === correctText)] || "A";
+
     writes.push({
       update: {
         name: `${basePath}/subjects/${unit.subjectId}/questions/${qId}`,
         fields: toFirestoreFields({
           questionNumber: q.questionNumber,
           prompt: q.prompt,
-          optionA: q.optionA,
-          optionB: q.optionB,
-          optionC: q.optionC,
-          optionD: q.optionD,
-          correctOption: q.correctOption,
+          optionA: opts[0].text,
+          optionB: opts[1].text,
+          optionC: opts[2].text,
+          optionD: opts[3].text,
+          correctOption: newCorrect,
           explanation: q.explanation ?? "",
           difficulty: unit.difficulty,
         }),

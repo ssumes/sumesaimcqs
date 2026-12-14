@@ -51,28 +51,28 @@
     },
     "latest_version_code": {
       "defaultValue": {
-        "value": "5"
+        "value": "6"
       },
       "description": "Latest released Android versionCode",
       "valueType": "NUMBER"
     },
     "latest_version_name": {
       "defaultValue": {
-        "value": "1.4.0"
+        "value": "1.5.0"
       },
       "description": "Latest released version name",
       "valueType": "STRING"
     },
     "update_apk_url": {
       "defaultValue": {
-        "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v1.4.0/sumesaimcqs-v1.4.0.apk"
+        "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v1.5.0/sumesaimcqs-v1.5.0.apk"
       },
       "description": "Direct HTTPS URL to the latest APK",
       "valueType": "STRING"
     },
     "update_notes": {
       "defaultValue": {
-        "value": "Auto-reloads quizzes, announcements, and Remote Config in the background every 40 seconds."
+        "value": "Added both Hinglish and Tanglish Reality Check remarks on the Result screen."
       },
       "description": "Release notes shown in the in-app update dialog",
       "valueType": "STRING"
@@ -86,14 +86,14 @@
     },
     "announcement_text": {
       "defaultValue": {
-        "value": "Whenever the app prompts an update, do update it to experience the new features! - Admin"
+        "value": "NOW YOU CAN SEE YOUR REMARKS IN TAMIL TOO!"
       },
       "description": "Admin announcement message shown at the top for 5 hours",
       "valueType": "STRING"
     },
     "announcement_published_at_ms": {
       "defaultValue": {
-        "value": "1797259198769"
+        "value": "1797265328502"
       },
       "description": "Epoch milliseconds when the announcement was published",
       "valueType": "NUMBER"

@@ -31,6 +31,7 @@ private data class ProjectedGrade(
     val label: String,
     val message: String,
     val hinglishRoast: String,
+    val tanglishRoast: String,
     val color: Color
 )
 
@@ -40,6 +41,7 @@ private fun calculateProjectedGrade(percentage: Int): ProjectedGrade = when {
         label = "Outstanding",
         message = "Exceptional mastery! If you perform like this in the end-term, you are on track for an O grade.",
         hinglishRoast = "Arre topper saab! Question paper leak kiya tha kya? Sharma ji ka beta bhi sharma gaya aaj toh!",
+        tanglishRoast = "Enna thalaiva! Question paper leak pannitiya enna? Topper range-ku mass kaatita!",
         color = Color(0xFF22C55E)
     )
     percentage >= 80 -> ProjectedGrade(
@@ -47,6 +49,7 @@ private fun calculateProjectedGrade(percentage: Int): ProjectedGrade = when {
         label = "Excellent",
         message = "Strong conceptual clarity! Performing at this level in the end-term projects an A+ grade.",
         hinglishRoast = "Badiya hai boss! Bas thoda aur effort aur log sach mein genius samajhne lagenge!",
+        tanglishRoast = "Semma mass boss! Konjam extra push kudutha namma ooru genius nu solluvaanga!",
         color = Color(0xFF2DD4BF)
     )
     percentage >= 70 -> ProjectedGrade(
@@ -54,6 +57,7 @@ private fun calculateProjectedGrade(percentage: Int): ProjectedGrade = when {
         label = "Very Good",
         message = "Solid performance! Keep this up for an A grade—or review a few tricky topics for A+.",
         hinglishRoast = "Theek-thaak hai, par itne mein sirf pass-time izzat milti hai, zyada flex mat karna!",
+        tanglishRoast = "Paravailla thambi, aana idha vechu romba scene podadha... innum konjam padikanum!",
         color = Color(0xFF60A5FA)
     )
     percentage >= 60 -> ProjectedGrade(
@@ -61,6 +65,7 @@ private fun calculateProjectedGrade(percentage: Int): ProjectedGrade = when {
         label = "Good",
         message = "Good baseline! Performing like this in the end-term projects a B+ grade.",
         hinglishRoast = "Bhai, 'bas pass hona hai' mindset se upar utho... syllabus ka sirf trailer dekha tha kya?",
+        tanglishRoast = "Machi, 'just pass aana podhum' mindset-la irundhu veliya vaa... syllabus trailer mattum dhaan paathiya?",
         color = Color(0xFF818CF8)
     )
     percentage >= 50 -> ProjectedGrade(
@@ -68,6 +73,7 @@ private fun calculateProjectedGrade(percentage: Int): ProjectedGrade = when {
         label = "Above Average",
         message = "Moderate readiness. This pace projects a B grade—revisit weak units to boost your score.",
         hinglishRoast = "Aadhe tukke aur aadhi duaaon pe chal rahi hai padhai! End-term mein Bhagwan bharose mat jaana.",
+        tanglishRoast = "Paathi bit-u paathi luck-la odudhu padippu! End-term-la kadavul bharosai-la pogaadha!",
         color = Color(0xFFFBBF24)
     )
     percentage >= 40 -> ProjectedGrade(
@@ -75,6 +81,7 @@ private fun calculateProjectedGrade(percentage: Int): ProjectedGrade = when {
         label = "Average (Pass)",
         message = "Borderline pass level (C grade projected). Practice more application-based MCQs before end-term.",
         hinglishRoast = "Boundary line pe dance kar rahe ho bhai! Ek galat option aur seedha backlog ka swagat!",
+        tanglishRoast = "Border-la dance aaditu irukka machi! Oru thappu option-naale arrear welcome pannidum!",
         color = Color(0xFFFB923C)
     )
     else -> ProjectedGrade(
@@ -82,6 +89,7 @@ private fun calculateProjectedGrade(percentage: Int): ProjectedGrade = when {
         label = "Needs Improvement",
         message = "Below passing threshold if repeated in the end-term. Revise all syllabus units and retry!",
         hinglishRoast = "Bhai tune syllabus khola bhi tha ya sirf app ka intro dekhne aaya tha? Kitab utha le, abhi bhi time hai!",
+        tanglishRoast = "Dei, syllabus-a open panniyavadhu paathiya illa app intro paaka vandhiya? Book-a edu da, innum time irukku!",
         color = Color(0xFFF87171)
     )
 }
@@ -221,16 +229,23 @@ fun ResultScreen(
                 contentPadding = 16.dp
             ) {
                 Text(
-                    text = "REALITY CHECK",
+                    text = "REALITY CHECK (HINGLISH & TANGLISH)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "\"${projected.hinglishRoast}\"",
+                    text = "Hinglish: \"${projected.hinglishRoast}\"",
                     style = MaterialTheme.typography.bodyMedium,
                     fontStyle = FontStyle.Italic,
                     color = Color.White.copy(alpha = 0.92f)
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Tanglish: \"${projected.tanglishRoast}\"",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontStyle = FontStyle.Italic,
+                    color = Color.White.copy(alpha = 0.88f)
                 )
             }
         }
