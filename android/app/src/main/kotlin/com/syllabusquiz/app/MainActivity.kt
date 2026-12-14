@@ -1,7 +1,11 @@
 package com.syllabusquiz.app
 
 import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -9,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -376,6 +381,39 @@ class MainActivity : ComponentActivity() {
                         flags.updateApkUrl.isNotBlank() &&
                         destination !is AppDestination.Intro &&
                         (!dismissUpdateDialog || flags.forceUpdate)
+
+                    LaunchedEffect(flags.latestVersionCode) {
+                        if (flags.latestVersionCode > BuildConfig.VERSION_CODE &&
+                            flags.updateApkUrl.isNotBlank() &&
+                            prefs.getLong("notified_update_code", 0L) < flags.latestVersionCode
+                        ) {
+                            prefs.edit().putLong("notified_update_code", flags.latestVersionCode).apply()
+                            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                            val channelId = "sumesai_app_updates"
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                manager.createNotificationChannel(
+                                    NotificationChannel(channelId, "App Updates", NotificationManager.IMPORTANCE_DEFAULT)
+                                )
+                            }
+                            val openIntent = Intent(context, MainActivity::class.java).apply {
+                                this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            }
+                            val pendingOpen = PendingIntent.getActivity(
+                                context,
+                                4001,
+                                openIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            )
+                            val notif = NotificationCompat.Builder(context, channelId)
+                                .setSmallIcon(R.mipmap.ic_launcher)
+                                .setContentTitle("SUMESAI Update Available (v${flags.latestVersionName})")
+                                .setContentText("A new update is released! Tap to open SUMESAI and update.")
+                                .setAutoCancel(true)
+                                .setContentIntent(pendingOpen)
+                                .build()
+                            manager.notify(4001, notif)
+                        }
+                    }
 
                     if (hasUpdate) {
                         Dialog(
