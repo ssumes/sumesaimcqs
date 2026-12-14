@@ -30,15 +30,15 @@
     </entry>
     <entry>
         <key>latest_version_code</key>
-        <value>2</value>
+        <value>3</value>
     </entry>
     <entry>
         <key>latest_version_name</key>
-        <value>1.1.0</value>
+        <value>1.2.0</value>
     </entry>
     <entry>
         <key>update_apk_url</key>
-        <value>https://github.com/ssumes/sumesaimcqs/releases/download/v1.1.0/sumesaimcqs-v1.1.0.apk</value>
+        <value>https://github.com/ssumes/sumesaimcqs/releases/download/v1.2.0/sumesaimcqs-v1.2.0.apk</value>
     </entry>
     <entry>
         <key>update_notes</key>

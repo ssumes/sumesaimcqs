@@ -36,22 +36,22 @@
       "valueType": "BOOLEAN"
     },
     "latest_version_code": {
-      "defaultValue": { "value": "2" },
+      "defaultValue": { "value": "3" },
       "description": "Latest released Android versionCode",
       "valueType": "NUMBER"
     },
     "latest_version_name": {
-      "defaultValue": { "value": "1.1.0" },
+      "defaultValue": { "value": "1.2.0" },
       "description": "Latest released version name",
       "valueType": "STRING"
     },
     "update_apk_url": {
-      "defaultValue": { "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v1.1.0/sumesaimcqs-v1.1.0.apk" },
+      "defaultValue": { "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v1.2.0/sumesaimcqs-v1.2.0.apk" },
       "description": "Direct HTTPS URL to the latest APK",
       "valueType": "STRING"
     },
     "update_notes": {
-      "defaultValue": { "value": "" },
+      "defaultValue": { "value": "Subject-wise expandable dropdown menus for quizzes (int335 Units 1-6)." },
       "description": "Release notes shown in the in-app update dialog",
       "valueType": "STRING"
     },

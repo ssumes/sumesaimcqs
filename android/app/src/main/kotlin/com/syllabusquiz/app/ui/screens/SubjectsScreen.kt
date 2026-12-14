@@ -1,5 +1,6 @@
 package com.syllabusquiz.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,11 +17,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +59,36 @@ import com.syllabusquiz.app.ui.components.GlassCard
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
+private data class SubjectGroup(
+    val groupName: String,
+    val quizzes: List<Subject>
+)
+
+private fun groupSubjectsByCourse(subjects: List<Subject>): List<SubjectGroup> {
+    val grouped = linkedMapOf<String, MutableList<Subject>>()
+    for (subject in subjects) {
+        val separatorIndex = subject.name.indexOf(" - ")
+        val groupKey = if (separatorIndex > 0) {
+            subject.name.substring(0, separatorIndex).trim()
+        } else {
+            subject.name.trim()
+        }
+        grouped.getOrPut(groupKey) { mutableListOf() }.add(subject)
+    }
+    return grouped.entries.map { (key, list) ->
+        SubjectGroup(groupName = key, quizzes = list)
+    }
+}
+
+private fun displayQuizTitle(subject: Subject, groupName: String): String {
+    val prefix = "$groupName - "
+    return if (subject.name.startsWith(prefix)) {
+        subject.name.removePrefix(prefix).trim()
+    } else {
+        subject.name
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubjectsScreen(
@@ -67,6 +102,7 @@ fun SubjectsScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var subjects by remember { mutableStateOf<List<Subject>>(emptyList()) }
     var attempts by remember { mutableStateOf<List<QuizAttempt>>(emptyList()) }
+    val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -225,21 +261,27 @@ fun SubjectsScreen(
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "Provide a syllabus to generate a 60-MCQ medium-level quiz and it will appear here automatically.",
+                                    text = "Provide a syllabus to generate quizzes and they will appear here automatically.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White.copy(alpha = 0.7f)
                                 )
                             }
                         }
                     } else {
+                        val groups = remember(subjects) { groupSubjectsByCourse(subjects) }
                         LazyColumn(
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            items(subjects) { subject ->
-                                SubjectCard(
-                                    subject = subject,
-                                    onClick = { onStartQuiz(subject) }
+                            items(groups, key = { it.groupName }) { group ->
+                                val isExpanded = expandedGroups[group.groupName] ?: false
+                                SubjectDropdownCard(
+                                    group = group,
+                                    expanded = isExpanded,
+                                    onToggleExpand = {
+                                        expandedGroups[group.groupName] = !isExpanded
+                                    },
+                                    onStartQuiz = onStartQuiz
                                 )
                             }
                         }
@@ -295,45 +337,89 @@ fun SubjectsScreen(
 }
 
 @Composable
-private fun SubjectCard(
-    subject: Subject,
-    onClick: () -> Unit
+private fun SubjectDropdownCard(
+    group: SubjectGroup,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onStartQuiz: (Subject) -> Unit
 ) {
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(onClick = onToggleExpand),
+        cornerRadius = 22.dp,
+        contentPadding = 16.dp
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = subject.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = group.groupName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "${group.quizzes.size} ${if (group.quizzes.size == 1) "quiz" else "quizzes"} available • Tap to ${if (expanded) "collapse" else "view"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.65f)
+                )
+            }
             Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = "Start Quiz",
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (expanded) "Collapse" else "Expand",
                 tint = MaterialTheme.colorScheme.secondary
             )
         }
-        if (subject.description.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = subject.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.72f)
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassBadge(text = "${subject.questionCount} MCQs")
-            GlassBadge(text = subject.difficulty.replaceFirstChar { it.uppercase() })
+
+        AnimatedVisibility(visible = expanded) {
+            Column(modifier = Modifier.padding(top = 12.dp)) {
+                group.quizzes.forEachIndexed { idx, quiz ->
+                    if (idx > 0) {
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.1f),
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    } else {
+                        HorizontalDivider(
+                            color = Color.White.copy(alpha = 0.12f),
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onStartQuiz(quiz) }
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = displayQuizTitle(quiz, group.groupName),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GlassBadge(text = "${quiz.questionCount} MCQs")
+                                GlassBadge(text = quiz.difficulty.replaceFirstChar { it.uppercase() })
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Start Quiz",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -346,9 +432,9 @@ private fun GlassBadge(text: String) {
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = Color.White.copy(alpha = 0.9f),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
