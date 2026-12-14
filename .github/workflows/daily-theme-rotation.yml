@@ -1,0 +1,38 @@
+name: Daily UI Theme Rotation
+
+on:
+  schedule:
+    - cron: '0 0 * * *' # Runs daily at 00:00 UTC (05:30 IST)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rotate-theme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Rotate to next UI style
+        run: python .github/scripts/rotate_theme.py
+
+      - name: Commit and push updated theme
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/app/src/main/kotlin/com/syllabusquiz/app/ui/theme/Theme.kt .github/theme_state.json
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          STYLE_NAME=$(python -c "import json; print(json.load(open('.github/theme_state.json'))['current_style_name'])")
+          STYLE_ID=$(python -c "import json; print(json.load(open('.github/theme_state.json'))['current_style_id'])")
+          git commit -m "style: rotate daily UI theme to #${STYLE_ID} (${STYLE_NAME})"
+          git push

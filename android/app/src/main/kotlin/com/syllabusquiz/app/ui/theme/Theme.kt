@@ -5,7 +5,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val GlassDarkColors = darkColorScheme(
+// Daily UI Style #1: Acrylic / Frosted / Transparent UI
+private val ActiveThemeColors = darkColorScheme(
     primary = Color(0xFF7C8CFF),
     onPrimary = Color(0xFF0A0F24),
     primaryContainer = Color(0xFF283268),
@@ -29,7 +30,7 @@ fun SumesaiTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = GlassDarkColors,
+        colorScheme = ActiveThemeColors,
         content = content
     )
 }
