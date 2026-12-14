@@ -1,0 +1,609 @@
+{
+  "name": "int335",
+  "description": "Foundations of Learning, Creativity and Design Thinking — 60 Easy-Level MCQs",
+  "syllabusSummary": "Covers Learning & Creative Thinking, Empathy & Problem Identification, Ideation & SCAMPER, Prototyping & MVP, User Testing & Accessibility, and Design Iteration & NABC Presentation.",
+  "difficulty": "easy",
+  "questionCount": 60,
+  "questions": [
+    {
+      "questionNumber": 1,
+      "prompt": "Which brain processing mode is active when you concentrate intensely on solving a specific math or coding problem?",
+      "optionA": "Focused Mode",
+      "optionB": "Diffuse Mode",
+      "optionC": "Sleep Mode",
+      "optionD": "Random Mode",
+      "correctOption": "A",
+      "explanation": "Focused Mode is used for direct, step-by-step analytical concentration on a specific problem."
+    },
+    {
+      "questionNumber": 2,
+      "prompt": "Which brain mode helps you make big-picture creative connections while relaxing or taking a walk?",
+      "optionA": "Focused Mode",
+      "optionB": "Diffuse Mode",
+      "optionC": "Fixed Mode",
+      "optionD": "Linear Mode",
+      "correctOption": "B",
+      "explanation": "Diffuse Mode activates when your mind relaxes, allowing broader neural connections and creative insights."
+    },
+    {
+      "questionNumber": 3,
+      "prompt": "In the VARK learning model, what does the letter 'V' stand for?",
+      "optionA": "Verbal",
+      "optionB": "Visual",
+      "optionC": "Virtual",
+      "optionD": "Vocal",
+      "correctOption": "B",
+      "explanation": "VARK stands for Visual, Auditory, Read/Write, and Kinesthetic."
+    },
+    {
+      "questionNumber": 4,
+      "prompt": "In the VARK model, learners who prefer hands-on practice, experiments, and real examples are called:",
+      "optionA": "Visual learners",
+      "optionB": "Auditory learners",
+      "optionC": "Read/Write learners",
+      "optionD": "Kinesthetic learners",
+      "correctOption": "D",
+      "explanation": "Kinesthetic learners learn best by doing, practicing, and physical or hands-on experience."
+    },
+    {
+      "questionNumber": 5,
+      "prompt": "What is 'Functional Fixedness'?",
+      "optionA": "A mental block that limits using an object only in its traditional way",
+      "optionB": "A method for fixing software bugs quickly",
+      "optionC": "A brainstorming technique for teams",
+      "optionD": "A type of digital wireframe",
+      "correctOption": "A",
+      "explanation": "Functional fixedness is a cognitive bias that prevents seeing new uses for familiar objects."
+    },
+    {
+      "questionNumber": 6,
+      "prompt": "Which term refers to creating something completely new, whereas innovation focuses on applying it for real-world value?",
+      "optionA": "Invention",
+      "optionB": "Observation",
+      "optionC": "Testing",
+      "optionD": "Wireframing",
+      "correctOption": "A",
+      "explanation": "Invention is creating something new; innovation is turning that creation into a useful, adopted solution."
+    },
+    {
+      "questionNumber": 7,
+      "prompt": "Design Thinking is best described as a problem-solving approach that is:",
+      "optionA": "Human-centered",
+      "optionB": "Machine-only",
+      "optionC": "Strictly mathematical",
+      "optionD": "Paperwork-focused",
+      "correctOption": "A",
+      "explanation": "Design Thinking puts real human users and their needs at the center of problem solving."
+    },
+    {
+      "questionNumber": 8,
+      "prompt": "How many core stages are in the Stanford d.school Design Thinking framework?",
+      "optionA": "3",
+      "optionB": "5",
+      "optionC": "7",
+      "optionD": "10",
+      "correctOption": "B",
+      "explanation": "The Stanford d.school model has 5 stages: Empathize, Define, Ideate, Prototype, and Test."
+    },
+    {
+      "questionNumber": 9,
+      "prompt": "What is the first stage of the Stanford d.school Design Thinking framework?",
+      "optionA": "Prototype",
+      "optionB": "Test",
+      "optionC": "Empathize",
+      "optionD": "Define",
+      "correctOption": "C",
+      "explanation": "Design Thinking begins with Empathize to understand users and their needs."
+    },
+    {
+      "questionNumber": 10,
+      "prompt": "Which three phases make up the IDEO Human-Centred Design (HCD) framework?",
+      "optionA": "Inspiration, Ideation, Implementation",
+      "optionB": "Code, Compile, Deploy",
+      "optionC": "Plan, Sell, Exit",
+      "optionD": "Read, Write, Test",
+      "correctOption": "A",
+      "explanation": "IDEO's HCD framework consists of Inspiration, Ideation, and Implementation."
+    },
+    {
+      "questionNumber": 11,
+      "prompt": "Why do many products in global case studies fail despite having advanced technology?",
+      "optionA": "They do not solve a real user need",
+      "optionB": "They use too many low-fidelity sketches",
+      "optionC": "They conduct too many user interviews",
+      "optionD": "They focus too much on accessibility",
+      "correctOption": "A",
+      "explanation": "Products fail when teams build technology without validating a real human need."
+    },
+    {
+      "questionNumber": 12,
+      "prompt": "What does 'Computational Empathy' in software engineering mean?",
+      "optionA": "Designing software with deep understanding of user needs, workflows, and struggles",
+      "optionB": "Making computers feel human emotions",
+      "optionC": "Writing code without user feedback",
+      "optionD": "Removing all user interfaces",
+      "correctOption": "A",
+      "explanation": "Computational empathy applies empathy for users directly into software design and engineering choices."
+    },
+    {
+      "questionNumber": 13,
+      "prompt": "Which type of user research uses numbers, statistics, and metrics like click counts?",
+      "optionA": "Qualitative research",
+      "optionB": "Quantitative research",
+      "optionC": "Storyboarding",
+      "optionD": "Paper prototyping",
+      "correctOption": "B",
+      "explanation": "Quantitative research deals with numerical data and measurable statistics."
+    },
+    {
+      "questionNumber": 14,
+      "prompt": "Which type of user research focuses on understanding the 'why' through interviews and observations?",
+      "optionA": "Qualitative research",
+      "optionB": "Quantitative research",
+      "optionC": "Unit testing",
+      "optionD": "Load testing",
+      "correctOption": "A",
+      "explanation": "Qualitative research explores user motivations, feelings, and behaviors through interviews and observation."
+    },
+    {
+      "questionNumber": 15,
+      "prompt": "In the AEIOU observation framework, what does 'A' stand for?",
+      "optionA": "Algorithms",
+      "optionB": "Activities",
+      "optionC": "Analytics",
+      "optionD": "Apps",
+      "correctOption": "B",
+      "explanation": "AEIOU stands for Activities, Environments, Interactions, Objects, and Users."
+    },
+    {
+      "questionNumber": 16,
+      "prompt": "In the AEIOU framework, what does 'E' stand for?",
+      "optionA": "Environments",
+      "optionB": "Errors",
+      "optionC": "Equations",
+      "optionD": "Exports",
+      "correctOption": "A",
+      "explanation": "E stands for Environments—the physical or digital spaces where activities happen."
+    },
+    {
+      "questionNumber": 17,
+      "prompt": "What type of questions are best during user interviews?",
+      "optionA": "Open-ended questions",
+      "optionB": "Only Yes/No questions",
+      "optionC": "Leading questions that force agreement",
+      "optionD": "True/False quiz questions",
+      "correctOption": "A",
+      "explanation": "Open-ended questions encourage users to share detailed stories and real experiences."
+    },
+    {
+      "questionNumber": 18,
+      "prompt": "Needs that users clearly state and ask for directly are called:",
+      "optionA": "Implicit needs",
+      "optionB": "Explicit needs",
+      "optionC": "Hidden needs",
+      "optionD": "Random needs",
+      "correctOption": "B",
+      "explanation": "Explicit needs are directly expressed by users, whereas implicit needs are unspoken."
+    },
+    {
+      "questionNumber": 19,
+      "prompt": "What is a 'User Pain Point'?",
+      "optionA": "A specific frustration or problem a user faces while trying to achieve a goal",
+      "optionB": "A visual color scheme",
+      "optionC": "A marketing slogan",
+      "optionD": "A database backup",
+      "correctOption": "A",
+      "explanation": "Pain points are the friction, obstacles, or frustrations users experience."
+    },
+    {
+      "questionNumber": 20,
+      "prompt": "A fictional profile representing a target user group based on real research is called a:",
+      "optionA": "User Persona",
+      "optionB": "Wireframe",
+      "optionC": "Sitemap",
+      "optionD": "Compiler",
+      "correctOption": "A",
+      "explanation": "A User Persona is a research-based archetype representing key user goals and behaviors."
+    },
+    {
+      "questionNumber": 21,
+      "prompt": "Which four quadrants are used in a standard Empathy Map?",
+      "optionA": "Says, Thinks, Does, Feels",
+      "optionB": "Plan, Code, Test, Ship",
+      "optionC": "Red, Green, Blue, Yellow",
+      "optionD": "Fast, Slow, Cheap, Costly",
+      "correctOption": "A",
+      "explanation": "An Empathy Map captures what a user Says, Thinks, Does, and Feels."
+    },
+    {
+      "questionNumber": 22,
+      "prompt": "Generating as many diverse ideas as possible without judging them is called:",
+      "optionA": "Convergent Thinking",
+      "optionB": "Divergent Thinking",
+      "optionC": "Critical Fixing",
+      "optionD": "Refactoring",
+      "correctOption": "B",
+      "explanation": "Divergent Thinking expands options by generating many varied ideas freely."
+    },
+    {
+      "questionNumber": 23,
+      "prompt": "Narrowing down many ideas to select the best few solutions is called:",
+      "optionA": "Divergent Thinking",
+      "optionB": "Convergent Thinking",
+      "optionC": "Mind Mapping",
+      "optionD": "Brainstorming",
+      "correctOption": "B",
+      "explanation": "Convergent Thinking evaluates, filters, and narrows down ideas to the best choice."
+    },
+    {
+      "questionNumber": 24,
+      "prompt": "What is the key rule during a brainstorming session?",
+      "optionA": "Defer judgment and welcome wild ideas",
+      "optionB": "Reject unusual ideas immediately",
+      "optionC": "Allow only one person to speak",
+      "optionD": "Stop after the first idea",
+      "correctOption": "A",
+      "explanation": "Deferring judgment keeps creativity flowing and encourages bold ideas."
+    },
+    {
+      "questionNumber": 25,
+      "prompt": "In the SCAMPER technique, what does the letter 'S' stand for?",
+      "optionA": "Substitute",
+      "optionB": "Simplify",
+      "optionC": "Summarize",
+      "optionD": "Schedule",
+      "correctOption": "A",
+      "explanation": "SCAMPER stands for Substitute, Combine, Adapt, Modify, Put to another use, Eliminate, Reverse."
+    },
+    {
+      "questionNumber": 26,
+      "prompt": "In SCAMPER, what does 'C' stand for?",
+      "optionA": "Combine",
+      "optionB": "Cancel",
+      "optionC": "Compile",
+      "optionD": "Copy",
+      "correctOption": "A",
+      "explanation": "'C' in SCAMPER stands for Combine—merging two or more ideas or features."
+    },
+    {
+      "questionNumber": 27,
+      "prompt": "In SCAMPER, removing an unnecessary feature or step applies which prompt?",
+      "optionA": "Adapt",
+      "optionB": "Eliminate",
+      "optionC": "Modify",
+      "optionD": "Substitute",
+      "correctOption": "B",
+      "explanation": "'E' stands for Eliminate—removing parts to simplify or innovate."
+    },
+    {
+      "questionNumber": 28,
+      "prompt": "A visual diagram that branches ideas outward from a central topic is called a:",
+      "optionA": "Mind Map",
+      "optionB": "Bar Chart",
+      "optionC": "Database Table",
+      "optionD": "Sprint Backlog",
+      "correctOption": "A",
+      "explanation": "Mind Mapping visually organizes related ideas radiating from a central concept."
+    },
+    {
+      "questionNumber": 29,
+      "prompt": "Asking 'How could we make this product fail completely?' to spark new solutions is an example of:",
+      "optionA": "Reverse Thinking",
+      "optionB": "Wireframing",
+      "optionC": "A/B Testing",
+      "optionD": "Neutral Observation",
+      "correctOption": "A",
+      "explanation": "Reverse Thinking flips the problem upside down to uncover fresh ideas and avoid pitfalls."
+    },
+    {
+      "questionNumber": 30,
+      "prompt": "Grouping similar brainstormed sticky notes into common themes is called:",
+      "optionA": "Idea Clustering",
+      "optionB": "Code Compilation",
+      "optionC": "Elevator Pitching",
+      "optionD": "Accessibility Testing",
+      "correctOption": "A",
+      "explanation": "Idea clustering (affinity grouping) organizes scattered ideas into clear themes."
+    },
+    {
+      "questionNumber": 31,
+      "prompt": "What does 'Feasibility Analysis' check for an idea?",
+      "optionA": "Whether it can practically be built with available tech, time, and resources",
+      "optionB": "Whether the logo looks colorful",
+      "optionC": "Whether the name is short",
+      "optionD": "Whether users know how to code",
+      "correctOption": "A",
+      "explanation": "Feasibility evaluates technical and practical capability to build the solution."
+    },
+    {
+      "questionNumber": 32,
+      "prompt": "What is an 'Idea Screening Matrix' used for?",
+      "optionA": "Scoring and comparing ideas against clear criteria to pick the best ones",
+      "optionB": "Drawing mobile app screens",
+      "optionC": "Writing user interviews",
+      "optionD": "Recording video demos",
+      "correctOption": "A",
+      "explanation": "An Idea Screening Matrix helps teams objectively evaluate and prioritize ideas."
+    },
+    {
+      "questionNumber": 33,
+      "prompt": "Why do designers build prototypes early in the process?",
+      "optionA": "To test ideas and learn quickly at low cost",
+      "optionB": "To avoid talking to users",
+      "optionC": "To delay product launch",
+      "optionD": "To write final legal contracts",
+      "correctOption": "A",
+      "explanation": "Prototyping enables rapid learning and early feedback before heavy investment."
+    },
+    {
+      "questionNumber": 34,
+      "prompt": "Quick, rough sketches or cardboard models are examples of:",
+      "optionA": "Low-Fidelity Prototypes",
+      "optionB": "High-Fidelity Prototypes",
+      "optionC": "Production Releases",
+      "optionD": "Backend APIs",
+      "correctOption": "A",
+      "explanation": "Low-fidelity prototypes are simple, fast, and inexpensive representations of an idea."
+    },
+    {
+      "questionNumber": 35,
+      "prompt": "A clickable digital prototype that looks and feels close to the final app is a:",
+      "optionA": "Paper Prototype",
+      "optionB": "High-Fidelity Prototype",
+      "optionC": "Mind Map",
+      "optionD": "Empathy Map",
+      "correctOption": "B",
+      "explanation": "High-fidelity prototypes closely resemble the final product's visuals and interactivity."
+    },
+    {
+      "questionNumber": 36,
+      "prompt": "Paper Prototyping is mainly used for:",
+      "optionA": "Quickly testing digital screen layouts and flows using hand-drawn paper",
+      "optionB": "Printing final user manuals",
+      "optionC": "Replacing cloud databases",
+      "optionD": "Measuring server CPU speed",
+      "correctOption": "A",
+      "explanation": "Paper prototyping lets teams test app screens and navigation rapidly on paper."
+    },
+    {
+      "questionNumber": 37,
+      "prompt": "A comic-strip style sequence showing how a user interacts with a product over time is a:",
+      "optionA": "Storyboard",
+      "optionB": "Pie Chart",
+      "optionC": "SQL Schema",
+      "optionD": "Style Guide",
+      "correctOption": "A",
+      "explanation": "Storyboards visually tell the story of a user's experience step by step."
+    },
+    {
+      "questionNumber": 38,
+      "prompt": "What is a 'Wireframe' in digital product design?",
+      "optionA": "A simple blueprint showing screen layout, structure, and element placement",
+      "optionB": "A 3D printed hardware case",
+      "optionC": "A final marketing video",
+      "optionD": "A password encryption algorithm",
+      "correctOption": "A",
+      "explanation": "Wireframes outline the skeletal structure and layout of a screen before visual polish."
+    },
+    {
+      "questionNumber": 39,
+      "prompt": "Which color style is commonly recommended for basic wireframes to keep focus on layout?",
+      "optionA": "Grayscale (black, white, and grays)",
+      "optionB": "Neon rainbow gradients",
+      "optionC": "Flashing animations",
+      "optionD": "Full-screen photos",
+      "correctOption": "A",
+      "explanation": "Grayscale keeps feedback focused on structure and usability rather than colors."
+    },
+    {
+      "questionNumber": 40,
+      "prompt": "A step-by-step path showing how a user moves through screens to complete a task is a:",
+      "optionA": "User Flow",
+      "optionB": "Cognitive Block",
+      "optionC": "VARK Score",
+      "optionD": "NABC Pitch",
+      "correctOption": "A",
+      "explanation": "A User Flow maps the sequence of steps and screens a user takes to reach a goal."
+    },
+    {
+      "questionNumber": 41,
+      "prompt": "What does 'MVP' stand for in product design?",
+      "optionA": "Minimum Viable Product",
+      "optionB": "Maximum Visual Prototype",
+      "optionC": "Most Valuable Programmer",
+      "optionD": "Mobile Verification Process",
+      "correctOption": "A",
+      "explanation": "MVP stands for Minimum Viable Product—the simplest usable version that delivers core value."
+    },
+    {
+      "questionNumber": 42,
+      "prompt": "What is the main goal of an MVP?",
+      "optionA": "To launch quickly with core features and learn from real users",
+      "optionB": "To include every possible feature before any user sees it",
+      "optionC": "To avoid user feedback",
+      "optionD": "To replace design thinking",
+      "correctOption": "A",
+      "explanation": "An MVP tests core assumptions with real users while minimizing wasted effort."
+    },
+    {
+      "questionNumber": 43,
+      "prompt": "During Neutral User Testing, how should the facilitator behave?",
+      "optionA": "Observe quietly without leading or correcting the user",
+      "optionB": "Tell the user which button to press",
+      "optionC": "Argue if the user dislikes a screen",
+      "optionD": "Skip watching the user interact",
+      "correctOption": "A",
+      "explanation": "Neutral facilitators avoid biasing users so genuine usability issues become visible."
+    },
+    {
+      "questionNumber": 44,
+      "prompt": "What is a 'Task Scenario' in user testing?",
+      "optionA": "A realistic goal given to a tester to perform using the prototype",
+      "optionB": "A list of team members' birthdays",
+      "optionC": "A server error log",
+      "optionD": "A font size guideline",
+      "correctOption": "A",
+      "explanation": "Task scenarios give testers a real-world goal to complete without step-by-step hints."
+    },
+    {
+      "questionNumber": 45,
+      "prompt": "What does the 'Show, Don't Tell' approach mean in user testing?",
+      "optionA": "Let the user try the prototype directly instead of explaining how it works",
+      "optionB": "Read a long manual to the user first",
+      "optionC": "Hide the prototype during the meeting",
+      "optionD": "Show only text descriptions",
+      "correctOption": "A",
+      "explanation": "Handing over the prototype without over-explaining reveals whether the design is intuitive."
+    },
+    {
+      "questionNumber": 46,
+      "prompt": "In a Feedback Capture Matrix, what are the four quadrants?",
+      "optionA": "Likes, Wishes, Questions, Ideas",
+      "optionB": "Start, Stop, Pause, Reset",
+      "optionC": "Input, Process, Output, Store",
+      "optionD": "Header, Body, Footer, Sidebar",
+      "correctOption": "A",
+      "explanation": "A Feedback Capture Matrix organizes feedback into Likes, Wishes, Questions, and Ideas."
+    },
+    {
+      "questionNumber": 47,
+      "prompt": "A visual map of all stages, touchpoints, and emotions a customer experiences is a:",
+      "optionA": "Customer Journey Map",
+      "optionB": "Mind Map",
+      "optionC": "SCAMPER List",
+      "optionD": "Database Index",
+      "correctOption": "A",
+      "explanation": "A Customer Journey Map tracks touchpoints, feelings, and pain points across the entire experience."
+    },
+    {
+      "questionNumber": 48,
+      "prompt": "Any moment where a user interacts with a product or brand (like a login screen or support email) is called a:",
+      "optionA": "Touchpoint",
+      "optionB": "Breakpoint",
+      "optionC": "Checkpoint",
+      "optionD": "Endpoint",
+      "correctOption": "A",
+      "explanation": "Touchpoints are all the points of interaction between a user and a product/service."
+    },
+    {
+      "questionNumber": 49,
+      "prompt": "What does 'Software Usability' measure?",
+      "optionA": "How easy, clear, and efficient a product is for users to learn and use",
+      "optionB": "How expensive the servers are",
+      "optionC": "How many lines of code were written",
+      "optionD": "How fast the Wi-Fi router is",
+      "correctOption": "A",
+      "explanation": "Usability measures effectiveness, efficiency, and user satisfaction when using a product."
+    },
+    {
+      "questionNumber": 50,
+      "prompt": "Designing digital products so people with visual, hearing, or motor impairments can use them is called:",
+      "optionA": "Accessibility",
+      "optionB": "Gamification",
+      "optionC": "Pivoting",
+      "optionD": "Clustering",
+      "correctOption": "A",
+      "explanation": "Accessibility ensures everyone, including people with disabilities, can perceive and use digital products."
+    },
+    {
+      "questionNumber": 51,
+      "prompt": "What does 'Design Iteration' mean?",
+      "optionA": "Repeatedly testing and improving a design based on user feedback",
+      "optionB": "Never changing the first draft",
+      "optionC": "Deleting the project after one test",
+      "optionD": "Copying another app exactly",
+      "correctOption": "A",
+      "explanation": "Iteration is the cycle of prototyping, testing, learning, and refining."
+    },
+    {
+      "questionNumber": 52,
+      "prompt": "During User Feedback Analysis, which issues should be fixed first?",
+      "optionA": "Recurring problems that block multiple users from completing core tasks",
+      "optionB": "Minor personal color preferences from one person",
+      "optionC": "Unrelated feature requests",
+      "optionD": "Footer font spacing",
+      "correctOption": "A",
+      "explanation": "Repeated blockers on core tasks have the highest impact on usability and should be prioritized."
+    },
+    {
+      "questionNumber": 53,
+      "prompt": "Improving and cleaning up an existing design's structure and flow without changing its core purpose is:",
+      "optionA": "Design Refactoring / Re-Design",
+      "optionB": "Functional Fixedness",
+      "optionC": "Brainstorming",
+      "optionD": "VARK Profiling",
+      "correctOption": "A",
+      "explanation": "Design refactoring simplifies and improves usability while preserving core value."
+    },
+    {
+      "questionNumber": 54,
+      "prompt": "What is a 'Strategic Pivot' in product development?",
+      "optionA": "Changing a core direction (like target users or value proposition) based on what you learned",
+      "optionB": "Rotating a phone screen horizontally",
+      "optionC": "Changing a button border from 1dp to 2dp",
+      "optionD": "Restarting a computer",
+      "correctOption": "A",
+      "explanation": "A strategic pivot shifts a fundamental aspect of the product when evidence shows a better path."
+    },
+    {
+      "questionNumber": 55,
+      "prompt": "What is 'Continuous Improvement' in Design Thinking?",
+      "optionA": "Ongoing refinement of the product even after launch based on real usage",
+      "optionB": "Stopping all updates after day one",
+      "optionC": "Testing only once a year",
+      "optionD": "Removing user analytics",
+      "correctOption": "A",
+      "explanation": "Continuous improvement keeps evolving the product using ongoing feedback and metrics."
+    },
+    {
+      "questionNumber": 56,
+      "prompt": "In the NABC presentation model, what does 'N' stand for?",
+      "optionA": "Need",
+      "optionB": "Network",
+      "optionC": "Navigation",
+      "optionD": "Number",
+      "correctOption": "A",
+      "explanation": "NABC stands for Need, Approach, Benefits per costs, and Competition."
+    },
+    {
+      "questionNumber": 57,
+      "prompt": "In the NABC model, what does 'A' stand for?",
+      "optionA": "Approach",
+      "optionB": "Analytics",
+      "optionC": "Accessibility",
+      "optionD": "Algorithm",
+      "correctOption": "A",
+      "explanation": "Approach explains how your solution uniquely addresses the user's need."
+    },
+    {
+      "questionNumber": 58,
+      "prompt": "In the NABC model, what does 'C' stand for?",
+      "optionA": "Competition",
+      "optionB": "Compilation",
+      "optionC": "Color",
+      "optionD": "Checklist",
+      "correctOption": "A",
+      "explanation": "Competition compares your approach against existing alternatives."
+    },
+    {
+      "questionNumber": 59,
+      "prompt": "A short 30-to-60-second summary designed to quickly explain your product's value is called an:",
+      "optionA": "Elevator Pitch",
+      "optionB": "Empathy Map",
+      "optionC": "AEIOU Observation",
+      "optionD": "Wireframe",
+      "correctOption": "A",
+      "explanation": "An Elevator Pitch communicates the problem, solution, and value in under a minute."
+    },
+    {
+      "questionNumber": 60,
+      "prompt": "What should a Technical Design Case Study & Final Presentation include?",
+      "optionA": "The user problem, research insights, design iterations, and final working solution",
+      "optionB": "Only raw source code files",
+      "optionC": "Only the app icon",
+      "optionD": "Only unverified guesses",
+      "correctOption": "A",
+      "explanation": "A strong technical design case study connects user research, iterative prototypes, and the final product."
+    }
+  ]
+}

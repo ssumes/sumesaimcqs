@@ -1,0 +1,12 @@
+specVersion: "v1"
+serviceId: "syllabus-quiz-service"
+location: "us-central1"
+schema:
+  source: "./schema"
+  datasource:
+    postgresql:
+      database: "fdcdb"
+      cloudSql:
+        instanceId: "syllabus-quiz-db"
+      schemaValidation: "COMPATIBLE"
+connectorDirs: ["./connector"]

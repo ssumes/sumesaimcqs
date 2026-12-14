@@ -1,0 +1,18 @@
+# Gradle & Android build artifacts
+.gradle-home/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+.idea/
+
+# Node & Firebase
+automation/node_modules/
+.firebase/
+firebase-debug.log
+
+# Service account keys & secrets
+*service-account*.json
+.env
+.env.*

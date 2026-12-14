@@ -1,0 +1,39 @@
+{
+  "parameters": {
+    "require_login": {
+      "defaultValue": { "value": "false" },
+      "description": "Require users to sign in before accessing quizzes",
+      "valueType": "BOOLEAN"
+    },
+    "enable_negative_marking_prompt": {
+      "defaultValue": { "value": "true" },
+      "description": "Show the -0.25 negative marking choice before starting a quiz",
+      "valueType": "BOOLEAN"
+    },
+    "show_projected_grade": {
+      "defaultValue": { "value": "true" },
+      "description": "Show the Projected End-Term Grade card on the Result screen",
+      "valueType": "BOOLEAN"
+    },
+    "show_hinglish_roast": {
+      "defaultValue": { "value": "true" },
+      "description": "Show the Hinglish Reality Check comment on the Result screen",
+      "valueType": "BOOLEAN"
+    },
+    "show_attempts_tab": {
+      "defaultValue": { "value": "true" },
+      "description": "Show the My Attempts history tab on the Subjects screen",
+      "valueType": "BOOLEAN"
+    },
+    "show_explanation": {
+      "defaultValue": { "value": "true" },
+      "description": "Show answer explanations during the quiz",
+      "valueType": "BOOLEAN"
+    },
+    "show_watermark": {
+      "defaultValue": { "value": "true" },
+      "description": "Show the made by sumes bottom watermark",
+      "valueType": "BOOLEAN"
+    }
+  }
+}

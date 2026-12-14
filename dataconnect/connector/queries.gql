@@ -1,0 +1,91 @@
+query ListSubjects @auth(level: USER, insecureReason: "All signed-in users can view available quiz subjects.") {
+  subjects(orderBy: [{ name: ASC }]) {
+    id
+    name
+    description
+    syllabusSummary
+    difficulty
+    questionCount
+  }
+}
+
+query GetQuestionsBySubject($subjectId: UUID!) @auth(level: USER, insecureReason: "All signed-in users can view quiz questions for a subject.") {
+  questions(
+    where: { subject: { id: { eq: $subjectId } } }
+    orderBy: [{ questionNumber: ASC }]
+    limit: 60
+  ) {
+    id
+    questionNumber
+    prompt
+    optionA
+    optionB
+    optionC
+    optionD
+    correctOption
+    explanation
+    difficulty
+  }
+}
+
+query GetMyProfile @auth(level: USER) {
+  user(key: { uid_expr: "auth.uid" }) {
+    uid
+    email
+    displayName
+    createdAt
+  }
+}
+
+query GetMyQuizAttempts @auth(level: USER) {
+  quizAttempts(
+    where: { user: { uid: { eq_expr: "auth.uid" } } }
+    orderBy: [{ startedAt: DESC }]
+    limit: 50
+  ) {
+    id
+    score
+    totalQuestions
+    completed
+    startedAt
+    completedAt
+    subject {
+      id
+      name
+      difficulty
+    }
+  }
+}
+
+query GetAttemptDetails($attemptId: UUID!) @auth(level: USER) {
+  quizAttempt(
+    first: {
+      where: {
+        id: { eq: $attemptId }
+        user: { uid: { eq_expr: "auth.uid" } }
+      }
+    }
+  ) {
+    id
+    score
+    totalQuestions
+    completed
+    startedAt
+    completedAt
+    subject {
+      id
+      name
+    }
+    attemptAnswers_on_attempt {
+      selectedOption
+      isCorrect
+      question {
+        id
+        questionNumber
+        prompt
+        correctOption
+        explanation
+      }
+    }
+  }
+}

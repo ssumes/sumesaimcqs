@@ -1,0 +1,12 @@
+connectorId: "quiz-connector"
+generate:
+  kotlinSdk:
+    outputDir: "../../android/app/src/main/kotlin"
+    package: "com.syllabusquiz.app.dataconnect"
+    clientCache:
+      maxAge: 5s
+      storage: persistent
+  adminNodeSdk:
+    outputDir: "../../automation/admin-sdk"
+    package: "@sumesai/dataconnect-admin"
+    packageJsonDir: "../../automation"

@@ -1,0 +1,112 @@
+mutation UpsertUserProfile($email: String!, $displayName: String) @auth(level: USER) {
+  user_upsert(
+    data: {
+      uid_expr: "auth.uid"
+      email: $email
+      displayName: $displayName
+    }
+  )
+}
+
+mutation StartQuizAttempt($subjectId: UUID!, $totalQuestions: Int!) @auth(level: USER) {
+  quizAttempt_insert(
+    data: {
+      user: { uid_expr: "auth.uid" }
+      subject: { id: $subjectId }
+      totalQuestions: $totalQuestions
+      score: 0
+      completed: false
+    }
+  )
+}
+
+mutation SaveAttemptAnswer(
+  $attemptId: UUID!
+  $questionId: UUID!
+  $selectedOption: String!
+  $isCorrect: Boolean!
+) @auth(level: USER) @transaction {
+  query @redact {
+    quizAttempt(
+      first: {
+        where: {
+          id: { eq: $attemptId }
+          user: { uid: { eq_expr: "auth.uid" } }
+        }
+      }
+    ) @check(expr: "this != null", message: "Quiz attempt not found or unauthorized") {
+      id
+    }
+  }
+  attemptAnswer_upsert(
+    data: {
+      attempt: { id: $attemptId }
+      question: { id: $questionId }
+      selectedOption: $selectedOption
+      isCorrect: $isCorrect
+    }
+  )
+}
+
+mutation CompleteQuizAttempt($attemptId: UUID!, $score: Int!) @auth(level: USER) {
+  quizAttempt_update(
+    first: {
+      where: {
+        id: { eq: $attemptId }
+        user: { uid: { eq_expr: "auth.uid" } }
+      }
+    }
+    data: {
+      score: $score
+      completed: true
+      completedAt_expr: "request.time"
+    }
+  )
+}
+
+# Admin-only mutations for automated syllabus-to-60-MCQ publishing
+mutation AdminCreateSubject(
+  $name: String!
+  $description: String
+  $syllabusSummary: String
+  $difficulty: String!
+  $questionCount: Int!
+) @auth(level: NO_ACCESS) {
+  subject_insert(
+    data: {
+      name: $name
+      description: $description
+      syllabusSummary: $syllabusSummary
+      difficulty: $difficulty
+      questionCount: $questionCount
+    }
+  )
+}
+
+mutation AdminInsertQuestion(
+  $subjectId: UUID!
+  $questionNumber: Int!
+  $prompt: String!
+  $optionA: String!
+  $optionB: String!
+  $optionC: String!
+  $optionD: String!
+  $correctOption: String!
+  $explanation: String
+  $difficulty: String!
+) @auth(level: NO_ACCESS) {
+  question_insert(
+    data: {
+      subject: { id: $subjectId }
+      questionNumber: $questionNumber
+      prompt: $prompt
+      optionA: $optionA
+      optionB: $optionB
+      optionC: $optionC
+      optionD: $optionD
+      correctOption: $correctOption
+      explanation: $explanation
+      difficulty: $difficulty
+    }
+  )
+}

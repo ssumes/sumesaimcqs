@@ -1,0 +1,49 @@
+type User @table(key: "uid") {
+  uid: String! @default(expr: "auth.uid")
+  email: String! @unique
+  displayName: String @col(dataType: "varchar(100)")
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Subject @table {
+  id: UUID! @default(expr: "uuidV4()")
+  name: String! @unique
+  description: String
+  syllabusSummary: String
+  difficulty: String! @default(value: "medium")
+  questionCount: Int! @default(value: 60)
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Question @table {
+  id: UUID! @default(expr: "uuidV4()")
+  subject: Subject!
+  questionNumber: Int!
+  prompt: String!
+  optionA: String!
+  optionB: String!
+  optionC: String!
+  optionD: String!
+  correctOption: String! @col(dataType: "varchar(1)")
+  explanation: String
+  difficulty: String! @default(value: "medium")
+}
+
+type QuizAttempt @table {
+  id: UUID! @default(expr: "uuidV4()")
+  user: User!
+  subject: Subject!
+  score: Int! @default(value: 0)
+  totalQuestions: Int! @default(value: 60)
+  completed: Boolean! @default(value: false)
+  startedAt: Timestamp! @default(expr: "request.time")
+  completedAt: Timestamp
+}
+
+type AttemptAnswer @table(key: ["attempt", "question"]) {
+  attempt: QuizAttempt!
+  question: Question!
+  selectedOption: String! @col(dataType: "varchar(1)")
+  isCorrect: Boolean!
+  answeredAt: Timestamp! @default(expr: "request.time")
+}

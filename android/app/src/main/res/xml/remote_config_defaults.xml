@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<defaultsMap>
+    <entry>
+        <key>require_login</key>
+        <value>false</value>
+    </entry>
+    <entry>
+        <key>enable_negative_marking_prompt</key>
+        <value>true</value>
+    </entry>
+    <entry>
+        <key>show_projected_grade</key>
+        <value>true</value>
+    </entry>
+    <entry>
+        <key>show_hinglish_roast</key>
+        <value>true</value>
+    </entry>
+    <entry>
+        <key>show_attempts_tab</key>
+        <value>true</value>
+    </entry>
+    <entry>
+        <key>show_explanation</key>
+        <value>true</value>
+    </entry>
+    <entry>
+        <key>show_watermark</key>
+        <value>true</value>
+    </entry>
+</defaultsMap>

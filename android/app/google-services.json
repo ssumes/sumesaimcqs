@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "261129372204",
+    "project_id": "sumesai-quiz-app",
+    "storage_bucket": "sumesai-quiz-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:261129372204:android:c2bee53d8cc0ac44804789",
+        "android_client_info": {
+          "package_name": "com.syllabusquiz.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCFzPrnIkZK0pu3v6xR3cr-1Ieb_qySd9w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,215 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, must match {uid}) - Owner user ID
+//   - email: string (required, valid email, max 320 chars) - User email address
+//   - displayName: string (optional, max 100 chars) - User display name
+//   - createdAt: timestamp (required, immutable) - Account creation timestamp
+//
+// Collection: subjects
+// Document ID: {subjectId}
+// Fields (published via Admin SDK only):
+//   - name: string
+//   - description: string
+//   - syllabusSummary: string
+//   - difficulty: string
+//   - questionCount: int
+//   - createdAt: timestamp
+//
+// Collection: subjects/{subjectId}/questions
+// Document ID: {questionId}
+// Fields (published via Admin SDK only):
+//   - questionNumber: int
+//   - prompt: string
+//   - optionA: string
+//   - optionB: string
+//   - optionC: string
+//   - optionD: string
+//   - correctOption: string
+//   - explanation: string
+//   - difficulty: string
+//
+// Collection: users/{uid}/attempts
+// Document ID: {attemptId}
+// Fields:
+//   - subjectId: string (required, immutable, 1..128 chars) - Target subject ID
+//   - subjectName: string (required, 1..200 chars) - Denormalized subject name
+//   - score: int (required, 0 <= score <= totalQuestions) - Current/final score
+//   - totalQuestions: int (required, 1..1000) - Total questions in attempt
+//   - completed: bool (required, cannot revert from true to false) - Completion flag
+//   - startedAt: timestamp (required, immutable) - Attempt start timestamp
+//   - completedAt: timestamp (optional) - Attempt completion timestamp
+//   - answers: map (required, max 1000 entries) - Map of question answers
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns the resource (for user-owned documents)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string (if present, must be string and within length)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 320 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'createdAt']) &&
+        hasRequiredFields(['uid', 'email', 'createdAt']) &&
+        data.uid is string &&
+        data.uid == uid &&
+        isValidEmail(data.email) &&
+        isValidOptionalString('displayName', 0, 100) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAttempt(data) {
+      return hasOnlyAllowedFields([
+          'subjectId',
+          'subjectName',
+          'score',
+          'totalQuestions',
+          'completed',
+          'startedAt',
+          'completedAt',
+          'answers'
+        ]) &&
+        hasRequiredFields([
+          'subjectId',
+          'subjectName',
+          'score',
+          'totalQuestions',
+          'completed',
+          'startedAt',
+          'answers'
+        ]) &&
+        validStringLength('subjectId', 1, 128) &&
+        validStringLength('subjectName', 1, 200) &&
+        data.totalQuestions is int &&
+        data.totalQuestions > 0 &&
+        data.totalQuestions <= 1000 &&
+        data.score is int &&
+        data.score >= 0 &&
+        data.score <= data.totalQuestions &&
+        data.completed is bool &&
+        data.startedAt is timestamp &&
+        (!('completedAt' in data) || data.completedAt is timestamp) &&
+        data.answers is map &&
+        data.answers.size() <= 1000;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profiles: owner-only read/create/update, no deletes
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        isValidUser(request.resource.data, uid);
+      allow delete: if false;
+
+      // User quiz attempts: owner-only read/create/update, no deletes
+      match /attempts/{attemptId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidAttempt(request.resource.data);
+        allow update: if isOwner(uid) &&
+          areImmutableFieldsUnchanged(['subjectId', 'startedAt']) &&
+          (!resource.data.completed || request.resource.data.completed == true) &&
+          isValidAttempt(request.resource.data);
+        allow delete: if false;
+      }
+    }
+
+    // Subjects: publicly readable by anyone (including guests); writes only via Admin SDK
+    match /subjects/{subjectId} {
+      allow read: if true;
+      allow write: if false;
+
+      // Questions subcollection: publicly readable by anyone (including guests); writes only via Admin SDK
+      match /questions/{questionId} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

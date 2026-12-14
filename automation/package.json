@@ -1,0 +1,13 @@
+{
+  "name": "sumesai-quiz-automation",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Automated syllabus-to-60-MCQ generator and publisher for sumesai",
+  "scripts": {
+    "generate": "node generate_quiz.mjs"
+  },
+  "dependencies": {
+    "@sumesai/dataconnect-admin": "file:admin-sdk",
+    "firebase-admin": "^13.2.0"
+  }
+}
