@@ -146,6 +146,8 @@ class MainActivity : ComponentActivity() {
                                         uid = auth.currentUser?.uid.orEmpty(),
                                         userEmail = auth.currentUser?.email.orEmpty(),
                                         showAttemptsTab = flags.showAttemptsTab,
+                                        announcementText = flags.announcementText,
+                                        announcementPublishedAtMs = flags.announcementPublishedAtMs,
                                         onStartQuiz = { subject ->
                                             destination = AppDestination.Quiz(subject)
                                         },

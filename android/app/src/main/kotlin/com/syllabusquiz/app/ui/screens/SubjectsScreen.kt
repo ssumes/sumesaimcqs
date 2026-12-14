@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
@@ -96,6 +97,8 @@ fun SubjectsScreen(
     uid: String,
     userEmail: String,
     showAttemptsTab: Boolean = true,
+    announcementText: String = "",
+    announcementPublishedAtMs: Long = 0L,
     onStartQuiz: (Subject) -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -195,6 +198,70 @@ fun SubjectsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            val fiveHoursMs = 5L * 60L * 60L * 1000L
+            val isAnnouncementActive = announcementText.isNotBlank() &&
+                announcementPublishedAtMs > 0L &&
+                (System.currentTimeMillis() - announcementPublishedAtMs) in 0L..fiveHoursMs
+
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                cornerRadius = 16.dp,
+                borderColor = if (isAnnouncementActive) {
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
+                } else {
+                    Color.White.copy(alpha = 0.14f)
+                },
+                containerColor = if (isAnnouncementActive) {
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
+                } else {
+                    Color.White.copy(alpha = 0.06f)
+                },
+                contentPadding = 12.dp
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Campaign,
+                        contentDescription = "Announcement",
+                        tint = if (isAnnouncementActive) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            Color.White.copy(alpha = 0.55f)
+                        }
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "ANNOUNCEMENT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isAnnouncementActive) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                Color.White.copy(alpha = 0.55f)
+                            }
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (isAnnouncementActive) {
+                                announcementText
+                            } else {
+                                "No announcement is published by the admin yet."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isAnnouncementActive) {
+                                Color.White
+                            } else {
+                                Color.White.copy(alpha = 0.65f)
+                            }
+                        )
+                    }
+                }
+            }
+
             if (showAttemptsTab && uid.isNotBlank()) {
                 TabRow(
                     selectedTabIndex = selectedTab,

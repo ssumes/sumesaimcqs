@@ -14,7 +14,9 @@ data class FeatureFlags(
     val latestVersionName: String = "1.1.0",
     val updateApkUrl: String = "",
     val updateNotes: String = "",
-    val forceUpdate: Boolean = false
+    val forceUpdate: Boolean = false,
+    val announcementText: String = "",
+    val announcementPublishedAtMs: Long = 0L
 ) {
     companion object {
         fun fromRemoteConfig(rc: FirebaseRemoteConfig): FeatureFlags = FeatureFlags(
@@ -29,7 +31,9 @@ data class FeatureFlags(
             latestVersionName = rc.getString("latest_version_name"),
             updateApkUrl = rc.getString("update_apk_url"),
             updateNotes = rc.getString("update_notes"),
-            forceUpdate = rc.getBoolean("force_update")
+            forceUpdate = rc.getBoolean("force_update"),
+            announcementText = rc.getString("announcement_text"),
+            announcementPublishedAtMs = rc.getLong("announcement_published_at_ms")
         )
     }
 }

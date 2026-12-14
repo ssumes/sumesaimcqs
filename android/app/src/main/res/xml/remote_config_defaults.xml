@@ -30,15 +30,15 @@
     </entry>
     <entry>
         <key>latest_version_code</key>
-        <value>3</value>
+        <value>4</value>
     </entry>
     <entry>
         <key>latest_version_name</key>
-        <value>1.2.0</value>
+        <value>1.3.0</value>
     </entry>
     <entry>
         <key>update_apk_url</key>
-        <value>https://github.com/ssumes/sumesaimcqs/releases/download/v1.2.0/sumesaimcqs-v1.2.0.apk</value>
+        <value>https://github.com/ssumes/sumesaimcqs/releases/download/v1.3.0/sumesaimcqs-v1.3.0.apk</value>
     </entry>
     <entry>
         <key>update_notes</key>
@@ -47,5 +47,13 @@
     <entry>
         <key>force_update</key>
         <value>false</value>
+    </entry>
+    <entry>
+        <key>announcement_text</key>
+        <value></value>
+    </entry>
+    <entry>
+        <key>announcement_published_at_ms</key>
+        <value>0</value>
     </entry>
 </defaultsMap>
