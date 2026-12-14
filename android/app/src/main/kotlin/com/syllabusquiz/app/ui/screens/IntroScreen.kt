@@ -66,7 +66,7 @@ fun IntroScreen(onFinished: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "sumesaimcqs",
+            text = "SUMESAI",
             style = MaterialTheme.typography.labelLarge,
             letterSpacing = 3.sp,
             color = Color.White.copy(alpha = 0.55f)

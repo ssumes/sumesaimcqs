@@ -295,7 +295,7 @@ class MainActivity : ComponentActivity() {
                                 contentPadding = 22.dp
                             ) {
                                 Text(
-                                    text = "Welcome to sumesaimcqs!",
+                                    text = "Welcome to SUMESAI!",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White

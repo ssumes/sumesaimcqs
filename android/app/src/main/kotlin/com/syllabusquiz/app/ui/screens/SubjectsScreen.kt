@@ -311,7 +311,7 @@ fun SubjectsScreen(
                     },
                     title = {
                         Column {
-                            Text("sumesaimcqs", fontWeight = FontWeight.ExtraBold)
+                            Text("SUMESAI", fontWeight = FontWeight.ExtraBold)
                             Text(
                                 text = when {
                                     userName.isNotBlank() -> "Hi, $userName! (Year $userYear)"

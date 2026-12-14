@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "sumesaimcqs"
+rootProject.name = "SUMESAI"
 include(":app")

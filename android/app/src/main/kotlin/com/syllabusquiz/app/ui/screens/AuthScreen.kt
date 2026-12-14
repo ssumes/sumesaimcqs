@@ -91,7 +91,7 @@ fun AuthScreen(
         )
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "sumesaimcqs",
+            text = "SUMESAI",
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 1.5.sp,
