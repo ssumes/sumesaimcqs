@@ -62,6 +62,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -142,6 +143,17 @@ fun SubjectsScreen(
     var requestInput by remember { mutableStateOf("") }
     var isSendingRequest by remember { mutableStateOf(false) }
     var requestStatus by remember { mutableStateOf<String?>(null) }
+    var showSuggestionTip by remember {
+        mutableStateOf(!prefs.getBoolean("seen_suggestion_tip", false))
+    }
+
+    LaunchedEffect(showSuggestionTip) {
+        if (showSuggestionTip) {
+            delay(4_000L)
+            prefs.edit().putBoolean("seen_suggestion_tip", true).apply()
+            showSuggestionTip = false
+        }
+    }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -338,23 +350,35 @@ fun SubjectsScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                val fiveHoursMs = 5L * 60L * 60L * 1000L
+                val oneHourMs = 1L * 60L * 60L * 1000L
                 val isAnnouncementActive = announcementText.isNotBlank() &&
                     announcementPublishedAtMs > 0L &&
-                    (System.currentTimeMillis() - announcementPublishedAtMs) in 0L..fiveHoursMs
+                    (System.currentTimeMillis() - announcementPublishedAtMs) in 0L..oneHourMs
 
                 GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .then(
+                            if (isAnnouncementActive) {
+                                Modifier.shadow(
+                                    elevation = 16.dp,
+                                    shape = RoundedCornerShape(16.dp),
+                                    ambientColor = Color(0xFF2DD4BF),
+                                    spotColor = Color(0xFF2DD4BF)
+                                )
+                            } else {
+                                Modifier
+                            }
+                        ),
                     cornerRadius = 16.dp,
                     borderColor = if (isAnnouncementActive) {
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
+                        Color(0xFF2DD4BF)
                     } else {
                         Color.White.copy(alpha = 0.14f)
                     },
                     containerColor = if (isAnnouncementActive) {
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
+                        Color(0xFF0D9488).copy(alpha = 0.26f)
                     } else {
                         Color.White.copy(alpha = 0.06f)
                     },
@@ -473,6 +497,24 @@ fun SubjectsScreen(
                             text = suggestionStatus!!,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = showSuggestionTip) {
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        cornerRadius = 12.dp,
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                        contentPadding = 8.dp
+                    ) {
+                        Text(
+                            text = "↑ Tip: Use this box to send suggestions or feedback to the admin!",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White
                         )
                     }
                 }
