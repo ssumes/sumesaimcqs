@@ -229,23 +229,16 @@ fun ResultScreen(
                 contentPadding = 16.dp
             ) {
                 Text(
-                    text = "REALITY CHECK (HINGLISH & TANGLISH)",
+                    text = "REMARKS",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Hinglish: \"${projected.hinglishRoast}\"",
+                    text = "\"${projected.hinglishRoast}\"",
                     style = MaterialTheme.typography.bodyMedium,
                     fontStyle = FontStyle.Italic,
                     color = Color.White.copy(alpha = 0.92f)
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Tanglish: \"${projected.tanglishRoast}\"",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic,
-                    color = Color.White.copy(alpha = 0.88f)
                 )
             }
         }
