@@ -1,6 +1,15 @@
 package com.syllabusquiz.app.ui.screens
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.syllabusquiz.app.MainActivity
+import com.syllabusquiz.app.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -138,7 +148,6 @@ fun SubjectsScreen(
     var suggestionInput by remember { mutableStateOf("") }
     var isSendingSuggestion by remember { mutableStateOf(false) }
     var suggestionStatus by remember { mutableStateOf<String?>(null) }
-    var newQuizAlertNames by remember { mutableStateOf<List<String>>(emptyList()) }
     var showRequestDialog by remember { mutableStateOf(false) }
     var requestInput by remember { mutableStateOf("") }
     var isSendingRequest by remember { mutableStateOf(false) }
@@ -157,6 +166,35 @@ fun SubjectsScreen(
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    fun sendNewQuizNotification(quizNames: List<String>) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = "sumesai_new_quizzes"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "New Quizzes", NotificationManager.IMPORTANCE_DEFAULT)
+            )
+        }
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingOpen = PendingIntent.getActivity(
+            context,
+            3001,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val subjectsList = quizNames.map { it.substringBefore(" - ").trim() }.distinct().joinToString(", ")
+        val notif = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("New Quiz Released!")
+            .setContentText("New quiz released in $subjectsList. Check it out and attempt it!")
+            .setAutoCancel(true)
+            .setContentIntent(pendingOpen)
+            .build()
+        manager.notify(3001, notif)
+    }
 
     fun checkNewQuizzes(loaded: List<Subject>) {
         val yearSubjects = loaded.filter { it.year == userYear }
@@ -169,7 +207,7 @@ fun SubjectsScreen(
         val newlyAdded = yearSubjects.filter { it.id !in knownRaw }
         if (newlyAdded.isNotEmpty()) {
             prefs.edit().putStringSet("known_subject_ids", knownRaw + currentIds).apply()
-            newQuizAlertNames = newlyAdded.map { it.name }
+            sendNewQuizNotification(newlyAdded.map { it.name })
         }
     }
 
@@ -685,42 +723,6 @@ fun SubjectsScreen(
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-
-    if (newQuizAlertNames.isNotEmpty()) {
-        Dialog(onDismissRequest = { newQuizAlertNames = emptyList() }) {
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 24.dp,
-                containerColor = Color(0xFF141C33),
-                borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f),
-                contentPadding = 22.dp
-            ) {
-                Text(
-                    text = "New Quiz Released!",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-                Spacer(Modifier.height(8.dp))
-                val greetingName = userName.ifBlank { "there" }
-                Text(
-                    text = "Hi $greetingName, a new quiz (${newQuizAlertNames.joinToString(", ")}) has been released by the admin, so do check it out and attempt it!",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.88f)
-                )
-                Spacer(Modifier.height(18.dp))
-                Button(
-                    onClick = { newQuizAlertNames = emptyList() },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Text("Check It Out", fontWeight = FontWeight.SemiBold)
                 }
             }
         }

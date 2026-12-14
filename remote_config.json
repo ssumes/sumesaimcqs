@@ -51,21 +51,21 @@
     },
     "latest_version_code": {
       "defaultValue": {
-        "value": "13"
+        "value": "14"
       },
       "description": "Latest released Android versionCode",
       "valueType": "NUMBER"
     },
     "latest_version_name": {
       "defaultValue": {
-        "value": "2.2.0"
+        "value": "2.3.0"
       },
       "description": "Latest released version name",
       "valueType": "STRING"
     },
     "update_apk_url": {
       "defaultValue": {
-        "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v2.2.0/SUMESAI-v2.2.0.apk"
+        "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v2.3.0/SUMESAI-v2.3.0.apk"
       },
       "description": "Direct HTTPS URL to the latest APK",
       "valueType": "STRING"
@@ -86,14 +86,14 @@
     },
     "announcement_text": {
       "defaultValue": {
-        "value": "NOW YOU CAN SEE YOUR REMARKS IN TAMIL TOO!"
+        "value": "Users are requested to leave a suggestion in the suggestion box so that I can improve the app better!"
       },
       "description": "Admin announcement message shown at the top for 5 hours",
       "valueType": "STRING"
     },
     "announcement_published_at_ms": {
       "defaultValue": {
-        "value": "1797265328502"
+        "value": "1797269529653"
       },
       "description": "Epoch milliseconds when the announcement was published",
       "valueType": "NUMBER"
