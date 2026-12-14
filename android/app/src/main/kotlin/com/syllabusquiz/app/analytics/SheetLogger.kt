@@ -51,9 +51,16 @@ object SheetLogger {
         negativeMarking: Boolean
     ) = withContext(Dispatchers.IO) {
         runCatching {
+            val formattedTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+            val ip = fetchPublicIp()
+            val details = "$subjectName: $correctCount/$totalQuestions (net=$netScore, $percentage%, neg=$negativeMarking)"
             val payload = JSONObject().apply {
                 put("type", "quiz_result")
                 put("userName", userName.ifBlank { "Guest" })
+                put("suggestion", "QUIZ ATTEMPT: $details")
+                put("time", formattedTime)
+                put("ipAddress", ip)
+                put("resultDetails", details)
                 put("subject", subjectName)
                 put("correctCount", correctCount)
                 put("wrongCount", wrongCount)
@@ -61,6 +68,27 @@ object SheetLogger {
                 put("netScore", netScore)
                 put("percentage", percentage)
                 put("negativeMarking", negativeMarking)
+                put("timestamp", System.currentTimeMillis())
+            }
+            postJson(payload)
+        }
+    }
+
+    suspend fun sendRequestedContent(
+        userName: String,
+        requestedText: String,
+        resultDetails: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val formattedTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+            val ip = fetchPublicIp()
+            val payload = JSONObject().apply {
+                put("type", "requested_content")
+                put("userName", userName.ifBlank { "Guest" })
+                put("suggestion", "REQUESTED CONTENT: $requestedText")
+                put("time", formattedTime)
+                put("ipAddress", ip)
+                put("resultDetails", resultDetails.ifBlank { "No quiz attempted yet" })
                 put("timestamp", System.currentTimeMillis())
             }
             postJson(payload)

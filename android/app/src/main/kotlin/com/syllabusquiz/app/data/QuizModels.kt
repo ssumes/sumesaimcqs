@@ -6,7 +6,8 @@ data class Subject(
     val description: String = "",
     val syllabusSummary: String = "",
     val difficulty: String = "medium",
-    val questionCount: Int = 60
+    val questionCount: Int = 60,
+    val year: Int = 1
 )
 
 data class Question(

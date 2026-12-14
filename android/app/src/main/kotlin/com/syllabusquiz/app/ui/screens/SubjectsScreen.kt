@@ -1,5 +1,6 @@
 package com.syllabusquiz.app.ui.screens
 
+import android.content.SharedPreferences
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,23 +13,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -41,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,15 +65,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.syllabusquiz.app.analytics.SheetLogger
 import com.syllabusquiz.app.data.QuizAttempt
+import com.syllabusquiz.app.data.SavedQuizResult
 import com.syllabusquiz.app.data.Subject
 import com.syllabusquiz.app.ui.components.GlassCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private data class SubjectGroup(
     val groupName: String,
@@ -99,10 +114,13 @@ private fun displayQuizTitle(subject: Subject, groupName: String): String {
 @Composable
 fun SubjectsScreen(
     db: FirebaseFirestore,
+    prefs: SharedPreferences,
     uid: String,
     userEmail: String,
     userName: String = "",
+    userYear: Int = 1,
     lastResultDetails: String = "",
+    savedResults24h: List<SavedQuizResult> = emptyList(),
     showAttemptsTab: Boolean = true,
     announcementText: String = "",
     announcementPublishedAtMs: Long = 0L,
@@ -119,7 +137,29 @@ fun SubjectsScreen(
     var suggestionInput by remember { mutableStateOf("") }
     var isSendingSuggestion by remember { mutableStateOf(false) }
     var suggestionStatus by remember { mutableStateOf<String?>(null) }
+    var newQuizAlertNames by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showRequestDialog by remember { mutableStateOf(false) }
+    var requestInput by remember { mutableStateOf("") }
+    var isSendingRequest by remember { mutableStateOf(false) }
+    var requestStatus by remember { mutableStateOf<String?>(null) }
+
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+
+    fun checkNewQuizzes(loaded: List<Subject>) {
+        val yearSubjects = loaded.filter { it.year == userYear }
+        val knownRaw = prefs.getStringSet("known_subject_ids", null)
+        val currentIds = yearSubjects.map { it.id }.toSet()
+        if (knownRaw == null) {
+            prefs.edit().putStringSet("known_subject_ids", currentIds).apply()
+            return
+        }
+        val newlyAdded = yearSubjects.filter { it.id !in knownRaw }
+        if (newlyAdded.isNotEmpty()) {
+            prefs.edit().putStringSet("known_subject_ids", knownRaw + currentIds).apply()
+            newQuizAlertNames = newlyAdded.map { it.name }
+        }
+    }
 
     fun refreshData(silent: Boolean = false, fromPull: Boolean = false) {
         scope.launch {
@@ -135,16 +175,19 @@ fun SubjectsScreen(
                     .orderBy("name", Query.Direction.ASCENDING)
                     .get()
                     .await()
-                subjects = subjectSnap.documents.map { doc ->
+                val loaded = subjectSnap.documents.map { doc ->
                     Subject(
                         id = doc.id,
                         name = doc.getString("name").orEmpty(),
                         description = doc.getString("description").orEmpty(),
                         syllabusSummary = doc.getString("syllabusSummary").orEmpty(),
                         difficulty = doc.getString("difficulty") ?: "medium",
-                        questionCount = (doc.getLong("questionCount") ?: 60L).toInt()
+                        questionCount = (doc.getLong("questionCount") ?: 60L).toInt(),
+                        year = (doc.getLong("year") ?: 1L).toInt()
                     )
                 }
+                subjects = loaded
+                checkNewQuizzes(loaded)
 
                 if (uid.isNotBlank()) {
                     val attemptSnap = db.collection("users")
@@ -182,331 +225,539 @@ fun SubjectsScreen(
     LaunchedEffect(Unit) {
         refreshData(silent = false)
         while (true) {
-            delay(40_000L)
+            delay(5_000L)
             refreshData(silent = true)
         }
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                ),
-                title = {
-                    Column {
-                        Text("sumesaimcqs", fontWeight = FontWeight.ExtraBold)
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = Color(0xFF0E1528),
+                drawerContentColor = Color.White,
+                modifier = Modifier.width(300.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = "Recent Results (24h)",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Saved locally for 24 hours, then auto-deleted.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.6f)
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+                    Spacer(Modifier.height(12.dp))
+
+                    if (savedResults24h.isEmpty()) {
                         Text(
-                            text = when {
-                                userName.isNotBlank() -> "Hi, $userName!"
-                                userEmail.isNotBlank() -> userEmail
-                                else -> "Welcome!"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.72f)
+                            text = "No recent results in the last 24 hours.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.65f)
                         )
-                    }
-                },
-                actions = {
-                    if (uid.isNotBlank()) {
-                        IconButton(onClick = onSignOut) {
-                            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Sign Out")
+                    } else {
+                        val timeFmt = remember { SimpleDateFormat("hh:mm a", Locale.US) }
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(savedResults24h) { item ->
+                                GlassCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = 14.dp,
+                                    contentPadding = 12.dp
+                                ) {
+                                    Text(
+                                        text = item.subjectName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "${item.scoreText} (${item.percentage}%) • ${timeFmt.format(Date(item.timestampMs))}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            )
+            }
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            val fiveHoursMs = 5L * 60L * 60L * 1000L
-            val isAnnouncementActive = announcementText.isNotBlank() &&
-                announcementPublishedAtMs > 0L &&
-                (System.currentTimeMillis() - announcementPublishedAtMs) in 0L..fiveHoursMs
-
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                cornerRadius = 16.dp,
-                borderColor = if (isAnnouncementActive) {
-                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
-                } else {
-                    Color.White.copy(alpha = 0.14f)
-                },
-                containerColor = if (isAnnouncementActive) {
-                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
-                } else {
-                    Color.White.copy(alpha = 0.06f)
-                },
-                contentPadding = 12.dp
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Campaign,
-                        contentDescription = "Announcement",
-                        tint = if (isAnnouncementActive) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            Color.White.copy(alpha = 0.55f)
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = Color.White,
+                        navigationIconContentColor = Color.White,
+                        actionIconContentColor = Color.White
+                    ),
+                    navigationIcon = {
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                            Icon(Icons.Default.Menu, contentDescription = "Recent Results")
                         }
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "ANNOUNCEMENT",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isAnnouncementActive) {
+                    },
+                    title = {
+                        Column {
+                            Text("sumesaimcqs", fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                text = when {
+                                    userName.isNotBlank() -> "Hi, $userName! (Year $userYear)"
+                                    userEmail.isNotBlank() -> userEmail
+                                    else -> "Welcome! (Year $userYear)"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.72f)
+                            )
+                        }
+                    },
+                    actions = {
+                        if (uid.isNotBlank()) {
+                            IconButton(onClick = onSignOut) {
+                                Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Sign Out")
+                            }
+                        }
+                    }
+                )
+            }
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                val fiveHoursMs = 5L * 60L * 60L * 1000L
+                val isAnnouncementActive = announcementText.isNotBlank() &&
+                    announcementPublishedAtMs > 0L &&
+                    (System.currentTimeMillis() - announcementPublishedAtMs) in 0L..fiveHoursMs
+
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    cornerRadius = 16.dp,
+                    borderColor = if (isAnnouncementActive) {
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
+                    } else {
+                        Color.White.copy(alpha = 0.14f)
+                    },
+                    containerColor = if (isAnnouncementActive) {
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f)
+                    } else {
+                        Color.White.copy(alpha = 0.06f)
+                    },
+                    contentPadding = 12.dp
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Campaign,
+                            contentDescription = "Announcement",
+                            tint = if (isAnnouncementActive) {
                                 MaterialTheme.colorScheme.secondary
                             } else {
                                 Color.White.copy(alpha = 0.55f)
                             }
                         )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = if (isAnnouncementActive) {
-                                announcementText
-                            } else {
-                                "No announcement is published by the admin yet."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (isAnnouncementActive) {
-                                Color.White
-                            } else {
-                                Color.White.copy(alpha = 0.65f)
-                            }
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ANNOUNCEMENT",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isAnnouncementActive) {
+                                    MaterialTheme.colorScheme.secondary
+                                } else {
+                                    Color.White.copy(alpha = 0.55f)
+                                }
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (isAnnouncementActive) {
+                                    announcementText
+                                } else {
+                                    "No announcement is published by the admin yet."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isAnnouncementActive) {
+                                    Color.White
+                                } else {
+                                    Color.White.copy(alpha = 0.65f)
+                                }
+                            )
+                        }
                     }
                 }
-            }
 
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                cornerRadius = 16.dp,
-                contentPadding = 10.dp
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    cornerRadius = 16.dp,
+                    contentPadding = 10.dp
                 ) {
-                    OutlinedTextField(
-                        value = suggestionInput,
-                        onValueChange = {
-                            suggestionInput = it
-                            suggestionStatus = null
-                        },
-                        placeholder = {
-                            Text(
-                                "Send a suggestion to admin...",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedPlaceholderColor = Color.White.copy(alpha = 0.5f),
-                            unfocusedPlaceholderColor = Color.White.copy(alpha = 0.5f)
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(
-                        onClick = {
-                            val text = suggestionInput.trim()
-                            if (text.isNotEmpty() && !isSendingSuggestion) {
-                                scope.launch {
-                                    isSendingSuggestion = true
-                                    val res = SheetLogger.sendSuggestion(
-                                        userName = userName,
-                                        suggestion = text,
-                                        resultDetails = lastResultDetails
-                                    )
-                                    isSendingSuggestion = false
-                                    if (res.isSuccess) {
-                                        suggestionInput = ""
-                                        suggestionStatus = "Thanks! Suggestion sent."
-                                    } else {
-                                        suggestionStatus = "Failed to send. Try again."
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = suggestionInput,
+                            onValueChange = {
+                                suggestionInput = it
+                                suggestionStatus = null
+                            },
+                            placeholder = {
+                                Text(
+                                    "Send a suggestion to admin...",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedPlaceholderColor = Color.White.copy(alpha = 0.5f),
+                                unfocusedPlaceholderColor = Color.White.copy(alpha = 0.5f)
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                val text = suggestionInput.trim()
+                                if (text.isNotEmpty() && !isSendingSuggestion) {
+                                    scope.launch {
+                                        isSendingSuggestion = true
+                                        val res = SheetLogger.sendSuggestion(
+                                            userName = userName,
+                                            suggestion = text,
+                                            resultDetails = lastResultDetails
+                                        )
+                                        isSendingSuggestion = false
+                                        if (res.isSuccess) {
+                                            suggestionInput = ""
+                                            suggestionStatus = "Thanks! Suggestion sent."
+                                        } else {
+                                            suggestionStatus = "Failed to send. Try again."
+                                        }
                                     }
                                 }
-                            }
-                        },
-                        enabled = suggestionInput.trim().isNotEmpty() && !isSendingSuggestion
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Send Suggestion",
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                }
-                if (suggestionStatus != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = suggestionStatus!!,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
-
-            if (showAttemptsTab && uid.isNotBlank()) {
-                TabRow(
-                    selectedTabIndex = selectedTab,
-                    containerColor = Color.White.copy(alpha = 0.04f),
-                    contentColor = Color.White,
-                    indicator = { tabPositions ->
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                ) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text("Subjects") }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text("My Attempts") },
-                        icon = { Icon(Icons.Default.History, contentDescription = null) }
-                    )
-                }
-            } else {
-                selectedTab = 0
-            }
-
-            PullToRefreshBox(
-                isRefreshing = isRefreshing,
-                onRefresh = { refreshData(silent = false, fromPull = true) },
-                modifier = Modifier.weight(1f)
-            ) {
-                when {
-                    isLoading -> {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    error != null -> {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
+                            },
+                            enabled = suggestionInput.trim().isNotEmpty() && !isSendingSuggestion
                         ) {
-                            GlassCard {
-                                Text(
-                                    text = error!!,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "Send Suggestion",
+                                tint = MaterialTheme.colorScheme.secondary
+                            )
                         }
                     }
-                    selectedTab == 0 -> {
-                        if (subjects.isEmpty()) {
+                    if (suggestionStatus != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = suggestionStatus!!,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+
+                if (showAttemptsTab && uid.isNotBlank()) {
+                    TabRow(
+                        selectedTabIndex = selectedTab,
+                        containerColor = Color.White.copy(alpha = 0.04f),
+                        contentColor = Color.White,
+                        indicator = { tabPositions ->
+                            TabRowDefaults.SecondaryIndicator(
+                                modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    ) {
+                        Tab(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            text = { Text("Subjects") }
+                        )
+                        Tab(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            text = { Text("My Attempts") },
+                            icon = { Icon(Icons.Default.History, contentDescription = null) }
+                        )
+                    }
+                } else {
+                    selectedTab = 0
+                }
+
+                PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = { refreshData(silent = false, fromPull = true) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    val yearSubjects = remember(subjects, userYear) {
+                        subjects.filter { it.year == userYear }
+                    }
+                    when {
+                        isLoading -> {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        error != null -> {
                             Box(
                                 Modifier
                                     .fillMaxSize()
                                     .padding(24.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                GlassCard {
                                     Text(
-                                        text = "No subjects published yet",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        text = "Provide a syllabus to generate quizzes and they will appear here automatically.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White.copy(alpha = 0.7f)
-                                    )
-                                }
-                            }
-                        } else {
-                            val groups = remember(subjects) { groupSubjectsByCourse(subjects) }
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                items(groups, key = { it.groupName }) { group ->
-                                    val isExpanded = expandedGroups[group.groupName] ?: false
-                                    SubjectDropdownCard(
-                                        group = group,
-                                        expanded = isExpanded,
-                                        onToggleExpand = {
-                                            expandedGroups[group.groupName] = !isExpanded
-                                        },
-                                        onStartQuiz = onStartQuiz
+                                        text = error!!,
+                                        color = MaterialTheme.colorScheme.error
                                     )
                                 }
                             }
                         }
-                    }
-                    else -> {
-                        if (attempts.isEmpty()) {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .padding(24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = "No quiz attempts yet. Pick a subject to start!",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Color.White.copy(alpha = 0.7f)
-                                    )
-                                }
-                            }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                items(attempts) { attempt ->
+                        selectedTab == 0 -> {
+                            if (yearSubjects.isEmpty()) {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                                         Text(
-                                            text = attempt.subjectName,
+                                            text = "Content for Year $userYear is not updated yet",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             color = Color.White
                                         )
-                                        Spacer(Modifier.height(4.dp))
+                                        Spacer(Modifier.height(6.dp))
                                         Text(
-                                            text = if (attempt.completed) {
-                                                "Score: ${attempt.score} / ${attempt.totalQuestions}"
-                                            } else {
-                                                "In Progress (${attempt.score} / ${attempt.totalQuestions})"
-                                            },
+                                            text = "Check back later or request a subject/quiz below.",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.secondary
+                                            color = Color.White.copy(alpha = 0.7f)
+                                        )
+                                        Spacer(Modifier.height(14.dp))
+                                        OutlinedButton(
+                                            onClick = {
+                                                requestInput = ""
+                                                requestStatus = null
+                                                showRequestDialog = true
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(Icons.Default.AddCircleOutline, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Request a Subject / Quiz")
+                                        }
+                                    }
+                                }
+                            } else {
+                                val groups = remember(yearSubjects) { groupSubjectsByCourse(yearSubjects) }
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    items(groups, key = { it.groupName }) { group ->
+                                        val isExpanded = expandedGroups[group.groupName] ?: false
+                                        SubjectDropdownCard(
+                                            group = group,
+                                            expanded = isExpanded,
+                                            onToggleExpand = {
+                                                expandedGroups[group.groupName] = !isExpanded
+                                            },
+                                            onStartQuiz = onStartQuiz,
+                                            onRequestClick = {
+                                                requestInput = ""
+                                                requestStatus = null
+                                                showRequestDialog = true
+                                            }
                                         )
                                     }
                                 }
                             }
                         }
+                        else -> {
+                            if (attempts.isEmpty()) {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                        Text(
+                                            text = "No quiz attempts yet. Pick a subject to start!",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = Color.White.copy(alpha = 0.7f)
+                                        )
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    items(attempts) { attempt ->
+                                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                                            Text(
+                                                text = attempt.subjectName,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White
+                                            )
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                text = if (attempt.completed) {
+                                                    "Score: ${attempt.score} / ${attempt.totalQuestions}"
+                                                } else {
+                                                    "In Progress (${attempt.score} / ${attempt.totalQuestions})"
+                                                },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
+                }
+            }
+        }
+    }
+
+    if (newQuizAlertNames.isNotEmpty()) {
+        Dialog(onDismissRequest = { newQuizAlertNames = emptyList() }) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 24.dp,
+                containerColor = Color(0xFF141C33),
+                borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f),
+                contentPadding = 22.dp
+            ) {
+                Text(
+                    text = "New Quiz Released!",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Spacer(Modifier.height(8.dp))
+                val greetingName = userName.ifBlank { "there" }
+                Text(
+                    text = "Hi $greetingName, a new quiz (${newQuizAlertNames.joinToString(", ")}) has been released by the admin, so do check it out and attempt it!",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.88f)
+                )
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = { newQuizAlertNames = emptyList() },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text("Check It Out", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+
+    if (showRequestDialog) {
+        Dialog(onDismissRequest = { if (!isSendingRequest) showRequestDialog = false }) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 24.dp,
+                containerColor = Color(0xFF141C33),
+                contentPadding = 22.dp
+            ) {
+                Text(
+                    text = "Request a Subject / Quiz",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Enter the subject or quiz topic you want us to add.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.75f)
+                )
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = requestInput,
+                    onValueChange = {
+                        requestInput = it
+                        requestStatus = null
+                    },
+                    label = { Text("Subject / Quiz Name") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (requestStatus != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = requestStatus!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = {
+                        val txt = requestInput.trim()
+                        if (txt.isNotEmpty() && !isSendingRequest) {
+                            scope.launch {
+                                isSendingRequest = true
+                                val res = SheetLogger.sendRequestedContent(
+                                    userName = userName,
+                                    requestedText = "$txt (Year $userYear)",
+                                    resultDetails = lastResultDetails
+                                )
+                                isSendingRequest = false
+                                if (res.isSuccess) {
+                                    showRequestDialog = false
+                                } else {
+                                    requestStatus = "Failed to send request. Try again."
+                                }
+                            }
+                        }
+                    },
+                    enabled = requestInput.trim().isNotEmpty() && !isSendingRequest,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text(if (isSendingRequest) "Sending..." else "Send Request")
                 }
             }
         }
@@ -518,7 +769,8 @@ private fun SubjectDropdownCard(
     group: SubjectGroup,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
-    onStartQuiz: (Subject) -> Unit
+    onStartQuiz: (Subject) -> Unit,
+    onRequestClick: () -> Unit
 ) {
     GlassCard(
         modifier = Modifier
@@ -595,6 +847,31 @@ private fun SubjectDropdownCard(
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
+                }
+
+                HorizontalDivider(
+                    color = Color.White.copy(alpha = 0.12f),
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onRequestClick() }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AddCircleOutline,
+                        contentDescription = "Request a Subject or Quiz",
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                    Text(
+                        text = "Request a Subject / Quiz",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                 }
             }
         }

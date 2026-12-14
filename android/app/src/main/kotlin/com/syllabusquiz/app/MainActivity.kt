@@ -1,12 +1,19 @@
 package com.syllabusquiz.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,7 +55,10 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigException
 import com.google.firebase.remoteconfig.remoteConfigSettings
 import com.syllabusquiz.app.analytics.SheetLogger
+import com.syllabusquiz.app.notifications.GreetingNotificationScheduler
 import com.syllabusquiz.app.config.FeatureFlags
+import com.syllabusquiz.app.data.LocalResultStore
+import com.syllabusquiz.app.data.SavedQuizResult
 import com.syllabusquiz.app.data.Subject
 import com.syllabusquiz.app.ui.components.GlassCard
 import com.syllabusquiz.app.ui.components.GlassyBackground
@@ -80,12 +92,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val prefs = getSharedPreferences("sumesaimcqs_prefs", Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) GreetingNotificationScheduler.scheduleDailyGreetings(this)
+            }.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            GreetingNotificationScheduler.scheduleDailyGreetings(this)
+        }
         val auth = FirebaseAuth.getInstance()
         val db = FirebaseFirestore.getInstance()
         val remoteConfig = FirebaseRemoteConfig.getInstance().apply {
             setConfigSettingsAsync(
                 remoteConfigSettings {
-                    minimumFetchIntervalInSeconds = 40
+                    minimumFetchIntervalInSeconds = 5
                 }
             )
             setDefaultsAsync(R.xml.remote_config_defaults)
@@ -95,8 +116,11 @@ class MainActivity : ComponentActivity() {
             SumesaiTheme {
                 var flags by remember { mutableStateOf(FeatureFlags.fromRemoteConfig(remoteConfig)) }
                 var savedUserName by remember { mutableStateOf(prefs.getString("user_name", "").orEmpty()) }
+                var savedUserYear by remember { mutableIntStateOf(prefs.getInt("user_year", 0)) }
                 var lastResultDetails by remember { mutableStateOf(prefs.getString("last_result_details", "").orEmpty()) }
+                var savedResults24h by remember { mutableStateOf(LocalResultStore.loadValidResults(prefs)) }
                 var nameInput by remember { mutableStateOf("") }
+                var selectedYearInput by remember { mutableIntStateOf(1) }
                 var destination by remember {
                     mutableStateOf<AppDestination>(AppDestination.Intro)
                 }
@@ -125,7 +149,7 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(remoteConfig) {
                     while (true) {
-                        delay(40_000L)
+                        delay(5_000L)
                         remoteConfig.fetchAndActivate().addOnCompleteListener {
                             flags = FeatureFlags.fromRemoteConfig(remoteConfig)
                         }
@@ -162,10 +186,13 @@ class MainActivity : ComponentActivity() {
                                 is AppDestination.Subjects -> {
                                     SubjectsScreen(
                                         db = db,
+                                        prefs = prefs,
                                         uid = auth.currentUser?.uid.orEmpty(),
                                         userEmail = auth.currentUser?.email.orEmpty(),
                                         userName = savedUserName,
+                                        userYear = if (savedUserYear in 1..4) savedUserYear else 1,
                                         lastResultDetails = lastResultDetails,
+                                        savedResults24h = savedResults24h,
                                         showAttemptsTab = flags.showAttemptsTab,
                                         announcementText = flags.announcementText,
                                         announcementPublishedAtMs = flags.announcementPublishedAtMs,
@@ -197,6 +224,21 @@ class MainActivity : ComponentActivity() {
                                             val summary = "${current.subject.name}: $correctCount/$total ($pct%, neg=$negativeMarking)"
                                             prefs.edit().putString("last_result_details", summary).apply()
                                             lastResultDetails = summary
+                                            val scoreLabel = if (netScore % 1.0 == 0.0) {
+                                                "${netScore.toInt()} / $total"
+                                            } else {
+                                                String.format("%.2f / %d", netScore, total)
+                                            }
+                                            LocalResultStore.saveResult(
+                                                prefs,
+                                                SavedQuizResult(
+                                                    subjectName = current.subject.name,
+                                                    scoreText = scoreLabel,
+                                                    percentage = pct,
+                                                    timestampMs = System.currentTimeMillis()
+                                                )
+                                            )
+                                            savedResults24h = LocalResultStore.loadValidResults(prefs)
                                             scope.launch {
                                                 SheetLogger.logQuizResult(
                                                     userName = savedUserName,
@@ -238,7 +280,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    if (savedUserName.isBlank() && destination !is AppDestination.Intro) {
+                    if ((savedUserName.isBlank() || savedUserYear !in 1..4) && destination !is AppDestination.Intro) {
                         Dialog(
                             onDismissRequest = {},
                             properties = DialogProperties(
@@ -260,7 +302,7 @@ class MainActivity : ComponentActivity() {
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "Enter your name once so we can greet you.",
+                                    text = "Enter your name and year once to personalize your quizzes.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.White.copy(alpha = 0.78f)
                                 )
@@ -281,16 +323,44 @@ class MainActivity : ComponentActivity() {
                                     ),
                                     modifier = Modifier.fillMaxWidth()
                                 )
+                                Spacer(Modifier.height(14.dp))
+                                Text(
+                                    text = "Select Your Year",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color.White.copy(alpha = 0.8f)
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(1 to "1st", 2 to "2nd", 3 to "3rd", 4 to "4th").forEach { (yr, label) ->
+                                        FilterChip(
+                                            selected = selectedYearInput == yr,
+                                            onClick = { selectedYearInput = yr },
+                                            label = { Text(label) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                                selectedLabelColor = Color.White
+                                            ),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
                                 Spacer(Modifier.height(18.dp))
                                 Button(
                                     onClick = {
-                                        val clean = nameInput.trim()
+                                        val clean = nameInput.trim().ifBlank { savedUserName }
                                         if (clean.isNotEmpty()) {
-                                            prefs.edit().putString("user_name", clean).apply()
+                                            prefs.edit()
+                                                .putString("user_name", clean)
+                                                .putInt("user_year", selectedYearInput)
+                                                .apply()
                                             savedUserName = clean
+                                            savedUserYear = selectedYearInput
                                         }
                                     },
-                                    enabled = nameInput.trim().isNotEmpty(),
+                                    enabled = nameInput.trim().isNotEmpty() || savedUserName.isNotBlank(),
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
