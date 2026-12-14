@@ -7,7 +7,7 @@ It turns any course syllabus into an interactive **60-question MCQ practice test
 ---
 
 ## Download
-- **Latest APK (`v1.6.0`)**: [Download sumesaimcqs-v1.6.0.apk](https://github.com/ssumes/sumesaimcqs/releases/download/v1.6.0/sumesaimcqs-v1.6.0.apk)
+- **Latest APK (`v1.7.0`)**: [Download sumesaimcqs-v1.7.0.apk](https://github.com/ssumes/sumesaimcqs/releases/download/v1.7.0/sumesaimcqs-v1.7.0.apk)
 - **Releases Page**: [github.com/ssumes/sumesaimcqs/releases](https://github.com/ssumes/sumesaimcqs/releases)
 
 ---

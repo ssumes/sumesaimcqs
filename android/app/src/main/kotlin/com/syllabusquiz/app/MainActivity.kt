@@ -45,6 +45,7 @@ import com.google.firebase.remoteconfig.ConfigUpdateListener
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigException
 import com.google.firebase.remoteconfig.remoteConfigSettings
+import com.syllabusquiz.app.analytics.SheetLogger
 import com.syllabusquiz.app.config.FeatureFlags
 import com.syllabusquiz.app.data.Subject
 import com.syllabusquiz.app.ui.components.GlassCard
@@ -184,6 +185,25 @@ class MainActivity : ComponentActivity() {
                                         showExplanation = flags.showExplanation,
                                         onBack = { destination = AppDestination.Subjects },
                                         onQuizCompleted = { correctCount, wrongCount, total, negativeMarking ->
+                                            val penalty = if (negativeMarking) wrongCount * 0.25 else 0.0
+                                            val netScore = correctCount - penalty
+                                            val pct = if (total > 0) {
+                                                ((netScore / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+                                            } else {
+                                                0
+                                            }
+                                            scope.launch {
+                                                SheetLogger.logQuizResult(
+                                                    userName = savedUserName,
+                                                    subjectName = current.subject.name,
+                                                    correctCount = correctCount,
+                                                    wrongCount = wrongCount,
+                                                    totalQuestions = total,
+                                                    netScore = netScore,
+                                                    percentage = pct,
+                                                    negativeMarking = negativeMarking
+                                                )
+                                            }
                                             destination = AppDestination.Result(
                                                 subjectName = current.subject.name,
                                                 correctCount = correctCount,
