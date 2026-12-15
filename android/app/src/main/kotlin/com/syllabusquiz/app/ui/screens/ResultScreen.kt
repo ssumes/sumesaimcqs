@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.syllabusquiz.app.data.AnswerReviewItem
 import com.syllabusquiz.app.ui.components.GlassCard
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -109,8 +110,10 @@ fun ResultScreen(
     wrongCount: Int,
     totalQuestions: Int,
     negativeMarking: Boolean,
+    reviewItems: List<AnswerReviewItem> = emptyList(),
     showProjectedGrade: Boolean = true,
     showHinglishRoast: Boolean = true,
+    showExplanation: Boolean = true,
     onBackToSubjects: () -> Unit
 ) {
     val penalty = if (negativeMarking) wrongCount * 0.25 else 0.0
@@ -252,6 +255,67 @@ fun ResultScreen(
                 .height(52.dp)
         ) {
             Text("Back to Subjects", fontWeight = FontWeight.SemiBold)
+        }
+
+        if (reviewItems.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = "ANSWER REVIEW",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            reviewItems.forEach { item ->
+                val statusColor = when {
+                    item.isCorrect -> Color(0xFF22C55E)
+                    item.selectedOption == null -> Color(0xFF94A3B8)
+                    else -> Color(0xFFF87171)
+                }
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp),
+                    cornerRadius = 16.dp,
+                    borderColor = statusColor.copy(alpha = 0.45f),
+                    contentPadding = 14.dp
+                ) {
+                    Text(
+                        text = "Q${item.questionNumber}. ${item.prompt}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val yourAns = if (item.selectedOption != null) {
+                        "${item.selectedOption}. ${item.selectedText.orEmpty()}"
+                    } else {
+                        "Not Answered"
+                    }
+                    Text(
+                        text = "Your Answer: $yourAns",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = statusColor
+                    )
+                    if (!item.isCorrect) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Correct Answer: ${item.correctOption}. ${item.correctText}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF22C55E)
+                        )
+                    }
+                    if (showExplanation && item.explanation.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Explanation: ${item.explanation}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.72f)
+                        )
+                    }
+                }
+            }
         }
     }
 }

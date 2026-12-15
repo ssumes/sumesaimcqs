@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.syllabusquiz.app.data.AnswerReviewItem
 import com.syllabusquiz.app.data.Question
 import com.syllabusquiz.app.data.Subject
 import com.syllabusquiz.app.ui.components.GlassCard
@@ -61,7 +62,7 @@ fun QuizScreen(
     enableNegativeMarkingPrompt: Boolean = true,
     showExplanation: Boolean = true,
     onBack: () -> Unit,
-    onQuizCompleted: (correctCount: Int, wrongCount: Int, total: Int, negativeMarking: Boolean) -> Unit
+    onQuizCompleted: (correctCount: Int, wrongCount: Int, total: Int, negativeMarking: Boolean, reviewItems: List<AnswerReviewItem>) -> Unit
 ) {
     var questions by remember { mutableStateOf<List<Question>>(emptyList()) }
     var attemptId by remember { mutableStateOf<String?>(null) }
@@ -303,20 +304,16 @@ fun QuizScreen(
 
                         options.forEach { (letter, text) ->
                             val isSelected = selected == letter
-                            val isCorrect = question.correctOption.equals(letter, ignoreCase = true)
-                            val showFeedback = selected != null
 
-                            val borderColor = when {
-                                showFeedback && isCorrect -> Color(0xFF22C55E)
-                                showFeedback && isSelected && !isCorrect -> MaterialTheme.colorScheme.error
-                                isSelected -> MaterialTheme.colorScheme.primary
-                                else -> Color.White.copy(alpha = 0.16f)
+                            val borderColor = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.White.copy(alpha = 0.16f)
                             }
-                            val containerColor = when {
-                                showFeedback && isCorrect -> Color(0xFF22C55E).copy(alpha = 0.16f)
-                                showFeedback && isSelected && !isCorrect -> MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
-                                isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                else -> Color.White.copy(alpha = 0.07f)
+                            val containerColor = if (isSelected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                            } else {
+                                Color.White.copy(alpha = 0.07f)
                             }
 
                             GlassCard(
@@ -357,30 +354,6 @@ fun QuizScreen(
                                         color = Color.White
                                     )
                                 }
-                            }
-                        }
-
-                        if (showExplanation && selected != null && question.explanation.isNotBlank()) {
-                            Spacer(Modifier.height(12.dp))
-                            GlassCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = 16.dp,
-                                containerColor = Color(0xFF0D9488).copy(alpha = 0.16f),
-                                borderColor = Color(0xFF2DD4BF).copy(alpha = 0.45f),
-                                contentPadding = 14.dp
-                            ) {
-                                Text(
-                                    text = "Explanation",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = question.explanation,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.9f)
-                                )
                             }
                         }
 
@@ -442,8 +415,29 @@ fun QuizScreen(
                                                         .await()
                                                 }
                                             }
+                                            val reviewItems = questions.map { q ->
+                                                val sel = selectedAnswers[q.id]
+                                                val isRight = sel?.equals(q.correctOption, ignoreCase = true) == true
+                                                fun optionText(letter: String?): String? = when (letter?.uppercase()) {
+                                                    "A" -> q.optionA
+                                                    "B" -> q.optionB
+                                                    "C" -> q.optionC
+                                                    "D" -> q.optionD
+                                                    else -> null
+                                                }
+                                                AnswerReviewItem(
+                                                    questionNumber = q.questionNumber,
+                                                    prompt = q.prompt,
+                                                    selectedOption = sel,
+                                                    selectedText = optionText(sel),
+                                                    correctOption = q.correctOption.uppercase(),
+                                                    correctText = optionText(q.correctOption).orEmpty(),
+                                                    isCorrect = isRight,
+                                                    explanation = q.explanation
+                                                )
+                                            }
                                             isSubmitting = false
-                                            onQuizCompleted(correctCount, wrongCount, questions.size, useNeg)
+                                            onQuizCompleted(correctCount, wrongCount, questions.size, useNeg, reviewItems)
                                         }
                                     },
                                     enabled = !isSubmitting,

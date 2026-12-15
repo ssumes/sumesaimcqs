@@ -62,6 +62,7 @@ import com.google.firebase.remoteconfig.remoteConfigSettings
 import com.syllabusquiz.app.analytics.SheetLogger
 import com.syllabusquiz.app.notifications.GreetingNotificationScheduler
 import com.syllabusquiz.app.config.FeatureFlags
+import com.syllabusquiz.app.data.AnswerReviewItem
 import com.syllabusquiz.app.data.LocalResultStore
 import com.syllabusquiz.app.data.SavedQuizResult
 import com.syllabusquiz.app.data.Subject
@@ -88,7 +89,8 @@ sealed class AppDestination {
         val correctCount: Int,
         val wrongCount: Int,
         val total: Int,
-        val negativeMarking: Boolean
+        val negativeMarking: Boolean,
+        val reviewItems: List<AnswerReviewItem>
     ) : AppDestination()
 }
 
@@ -218,7 +220,7 @@ class MainActivity : ComponentActivity() {
                                         enableNegativeMarkingPrompt = flags.enableNegativeMarkingPrompt,
                                         showExplanation = flags.showExplanation,
                                         onBack = { destination = AppDestination.Subjects },
-                                        onQuizCompleted = { correctCount, wrongCount, total, negativeMarking ->
+                                        onQuizCompleted = { correctCount, wrongCount, total, negativeMarking, reviewItems ->
                                             val penalty = if (negativeMarking) wrongCount * 0.25 else 0.0
                                             val netScore = correctCount - penalty
                                             val pct = if (total > 0) {
@@ -261,7 +263,8 @@ class MainActivity : ComponentActivity() {
                                                 correctCount = correctCount,
                                                 wrongCount = wrongCount,
                                                 total = total,
-                                                negativeMarking = negativeMarking
+                                                negativeMarking = negativeMarking,
+                                                reviewItems = reviewItems
                                             )
                                         }
                                     )
@@ -273,8 +276,10 @@ class MainActivity : ComponentActivity() {
                                         wrongCount = current.wrongCount,
                                         totalQuestions = current.total,
                                         negativeMarking = current.negativeMarking,
+                                        reviewItems = current.reviewItems,
                                         showProjectedGrade = flags.showProjectedGrade,
                                         showHinglishRoast = flags.showHinglishRoast,
+                                        showExplanation = flags.showExplanation,
                                         onBackToSubjects = { destination = AppDestination.Subjects }
                                     )
                                 }

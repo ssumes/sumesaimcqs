@@ -31,3 +31,14 @@ data class QuizAttempt(
     val totalQuestions: Int = 60,
     val completed: Boolean = false
 )
+
+data class AnswerReviewItem(
+    val questionNumber: Int,
+    val prompt: String,
+    val selectedOption: String?,
+    val selectedText: String?,
+    val correctOption: String,
+    val correctText: String,
+    val isCorrect: Boolean,
+    val explanation: String
+)

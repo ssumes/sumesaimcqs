@@ -51,21 +51,21 @@
     },
     "latest_version_code": {
       "defaultValue": {
-        "value": "15"
+        "value": "16"
       },
       "description": "Latest released Android versionCode",
       "valueType": "NUMBER"
     },
     "latest_version_name": {
       "defaultValue": {
-        "value": "2.4.0"
+        "value": "2.5.0"
       },
       "description": "Latest released version name",
       "valueType": "STRING"
     },
     "update_apk_url": {
       "defaultValue": {
-        "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v2.4.0/SUMESAI-v2.4.0.apk"
+        "value": "https://github.com/ssumes/sumesaimcqs/releases/download/v2.5.0/SUMESAI-v2.5.0.apk"
       },
       "description": "Direct HTTPS URL to the latest APK",
       "valueType": "STRING"
