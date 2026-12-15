@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Build
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.core.app.NotificationCompat
 import com.syllabusquiz.app.MainActivity
 import com.syllabusquiz.app.R
@@ -76,13 +78,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.syllabusquiz.app.analytics.SheetLogger
 import com.syllabusquiz.app.data.QuizAttempt
+import com.syllabusquiz.app.data.ProblemQuestion
 import com.syllabusquiz.app.data.SavedQuizResult
 import com.syllabusquiz.app.data.Subject
+import com.syllabusquiz.app.data.mth401ProblemQuestions
 import com.syllabusquiz.app.ui.components.GlassCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -673,6 +680,18 @@ fun SubjectsScreen(
                                                 showRequestDialog = true
                                             }
                                         )
+                                        if (group.groupName.contains("MTH401", ignoreCase = true) ||
+                                            group.groupName.contains("MTH 401", ignoreCase = true)
+                                        ) {
+                                            val problemKey = "MTH401_PROBLEMS"
+                                            val problemsExpanded = expandedGroups[problemKey] ?: false
+                                            Mth401ProblemBasedDropdownCard(
+                                                expanded = problemsExpanded,
+                                                onToggleExpand = {
+                                                    expandedGroups[problemKey] = !problemsExpanded
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -934,5 +953,248 @@ private fun GlassBadge(text: String) {
             color = Color.White.copy(alpha = 0.9f),
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
+    }
+}
+
+@Composable
+private fun Mth401ProblemBasedDropdownCard(
+    expanded: Boolean,
+    onToggleExpand: () -> Unit
+) {
+    var activeSolution by remember { mutableStateOf<ProblemQuestion?>(null) }
+    val units = remember { mth401ProblemQuestions.groupBy { it.unit } }
+
+    activeSolution?.let { pq ->
+        ProblemSolutionWebViewDialog(
+            problem = pq,
+            onDismiss = { activeSolution = null }
+        )
+    }
+
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggleExpand)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "MTH401 - Problem Based Questions",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF93C5FD)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${mth401ProblemQuestions.size} 10-mark questions (5 per unit) • Tap to ${if (expanded) "collapse" else "view"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.7f)
+                )
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = Color(0xFF93C5FD)
+            )
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(modifier = Modifier.padding(top = 12.dp)) {
+                units.forEach { (unitName, unitQuestions) ->
+                    Text(
+                        text = unitName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFDE047),
+                        modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
+                    )
+                    unitQuestions.forEach { pq ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White.copy(alpha = 0.06f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = pq.title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    OutlinedButton(onClick = { activeSolution = pq }) {
+                                        Text("Solve")
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = pq.question,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProblemSolutionWebViewDialog(
+    problem: ProblemQuestion,
+    onDismiss: () -> Unit
+) {
+    val htmlContent = remember(problem.id) {
+        val stepsHtml = problem.steps.mapIndexed { idx, step ->
+            val escaped = step
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+            """
+            <div class="step-card">
+              <div class="step-num">Step ${idx + 1}</div>
+              <div class="step-body">$escaped</div>
+            </div>
+            """.trimIndent()
+        }.joinToString("\n")
+
+        val qEscaped = problem.question
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+
+        """
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+          <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+          <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+            onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]});"></script>
+          <style>
+            body {
+              margin: 0; padding: 18px;
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+              background: linear-gradient(160deg, #0b1120 0%, #111827 100%);
+              color: #e5e7eb;
+              line-height: 1.6;
+            }
+            .badge {
+              display: inline-block;
+              padding: 4px 10px;
+              border-radius: 999px;
+              background: rgba(59,130,246,0.2);
+              color: #93c5fd;
+              font-size: 12px;
+              font-weight: 600;
+              margin-bottom: 8px;
+            }
+            h1 { font-size: 18px; margin: 4px 0 10px; color: #ffffff; }
+            .question-box {
+              background: rgba(255,255,255,0.06);
+              border: 1px solid rgba(255,255,255,0.12);
+              border-radius: 12px;
+              padding: 14px;
+              margin-bottom: 16px;
+              font-size: 14px;
+              color: #f3f4f6;
+            }
+            .section-title {
+              font-size: 13px;
+              text-transform: uppercase;
+              letter-spacing: 0.08em;
+              color: #fde047;
+              margin: 12px 0 10px;
+              font-weight: 700;
+            }
+            .step-card {
+              background: rgba(16,185,129,0.08);
+              border-left: 3px solid #34d399;
+              border-radius: 8px;
+              padding: 10px 12px;
+              margin-bottom: 10px;
+            }
+            .step-num {
+              font-size: 11px;
+              font-weight: 700;
+              color: #6ee7b7;
+              text-transform: uppercase;
+              margin-bottom: 4px;
+            }
+            .step-body { font-size: 14px; color: #ecfdf5; overflow-x: auto; }
+            .katex-display { overflow-x: auto; padding: 4px 0; }
+          </style>
+        </head>
+        <body>
+          <div class="badge">${problem.unit}</div>
+          <h1>${problem.title}</h1>
+          <div class="question-box">$qEscaped</div>
+          <div class="section-title">Step-by-Step Solution</div>
+          $stepsHtml
+        </body>
+        </html>
+        """.trimIndent()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF0B1120)
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Solution",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    OutlinedButton(onClick = onDismiss) {
+                        Text("Close")
+                    }
+                }
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            webViewClient = WebViewClient()
+                            loadDataWithBaseURL(
+                                "https://cdn.jsdelivr.net/",
+                                htmlContent,
+                                "text/html",
+                                "UTF-8",
+                                null
+                            )
+                        }
+                    }
+                )
+            }
+        }
     }
 }
