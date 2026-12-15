@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +44,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
@@ -72,7 +77,58 @@ fun QuizScreen(
     var isLoading by remember { mutableStateOf(true) }
     var isSubmitting by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var appLeaveCount by remember { mutableIntStateOf(0) }
+    var showLeaveWarningDialog by remember { mutableStateOf(false) }
+    var testCancelledByLeave by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, negativeMarking, isLoading, testCancelledByLeave) {
+        val observer = LifecycleEventObserver { _, event ->
+            val quizActive = !isLoading && negativeMarking != null && !testCancelledByLeave
+            if (quizActive && event == Lifecycle.Event.ON_STOP) {
+                appLeaveCount += 1
+                if (appLeaveCount > 5) {
+                    testCancelledByLeave = true
+                    showLeaveWarningDialog = false
+                } else {
+                    showLeaveWarningDialog = true
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    if (testCancelledByLeave) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Test Cancelled", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("You left the app more than 5 times during the test. Your test has been cancelled.")
+            },
+            confirmButton = {
+                Button(onClick = onBack) {
+                    Text("Exit Test")
+                }
+            }
+        )
+    } else if (showLeaveWarningDialog) {
+        AlertDialog(
+            onDismissRequest = { showLeaveWarningDialog = false },
+            title = { Text("Warning ($appLeaveCount/5)", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Do not leave the app during the test. Leaving more than 5 times will cancel your test.")
+            },
+            confirmButton = {
+                Button(onClick = { showLeaveWarningDialog = false }) {
+                    Text("Continue Test")
+                }
+            }
+        )
+    }
 
     fun startQuiz(useNegativeMarking: Boolean) {
         negativeMarking = useNegativeMarking
