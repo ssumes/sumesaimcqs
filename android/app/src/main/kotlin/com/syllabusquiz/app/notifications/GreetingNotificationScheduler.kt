@@ -11,6 +11,7 @@ object GreetingNotificationScheduler {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val slots = listOf(
             Triple("morning", 8, 0),
+            Triple("int335_exam", 9, 0),
             Triple("afternoon", 13, 0),
             Triple("evening", 17, 30),
             Triple("night", 21, 30)

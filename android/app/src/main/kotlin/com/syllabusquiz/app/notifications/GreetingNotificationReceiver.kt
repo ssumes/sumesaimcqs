@@ -24,6 +24,11 @@ class GreetingNotificationReceiver : BroadcastReceiver() {
                 "Start your day sharp—attempt a quick quiz on sumesaimcqs.",
                 1001
             )
+            "int335_exam" -> Triple(
+                "Good Luck for your INT335 Exam$displayName!",
+                "You've got this! Stay calm and do your best.",
+                1005
+            )
             "afternoon" -> Triple(
                 "Good Afternoon$displayName!",
                 "Take a quick afternoon quiz break on sumesaimcqs.",
