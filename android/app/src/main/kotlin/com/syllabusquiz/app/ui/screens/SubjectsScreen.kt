@@ -83,6 +83,7 @@ import com.syllabusquiz.app.analytics.SheetLogger
 import com.syllabusquiz.app.data.QuizAttempt
 import com.syllabusquiz.app.data.SavedQuizResult
 import com.syllabusquiz.app.data.Subject
+import com.syllabusquiz.app.data.mth401ProblemQuestions
 import com.syllabusquiz.app.ui.components.GlassCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -673,6 +674,18 @@ fun SubjectsScreen(
                                                 showRequestDialog = true
                                             }
                                         )
+                                        if (group.groupName.contains("MTH401", ignoreCase = true) ||
+                                            group.groupName.contains("MTH 401", ignoreCase = true)
+                                        ) {
+                                            val problemKey = "MTH401_PROBLEMS"
+                                            val problemsExpanded = expandedGroups[problemKey] ?: false
+                                            Mth401ProblemBasedDropdownCard(
+                                                expanded = problemsExpanded,
+                                                onToggleExpand = {
+                                                    expandedGroups[problemKey] = !problemsExpanded
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -934,5 +947,114 @@ private fun GlassBadge(text: String) {
             color = Color.White.copy(alpha = 0.9f),
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
+    }
+}
+
+@Composable
+private fun Mth401ProblemBasedDropdownCard(
+    expanded: Boolean,
+    onToggleExpand: () -> Unit
+) {
+    val solvedStates = remember { mutableStateMapOf<String, Boolean>() }
+    val units = remember { mth401ProblemQuestions.groupBy { it.unit } }
+
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggleExpand)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "MTH401 - Problem Based Questions",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF93C5FD)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${mth401ProblemQuestions.size} 10-mark questions (5 per unit) • Tap to ${if (expanded) "collapse" else "view"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.7f)
+                )
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = Color(0xFF93C5FD)
+            )
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(modifier = Modifier.padding(top = 12.dp)) {
+                units.forEach { (unitName, unitQuestions) ->
+                    Text(
+                        text = unitName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFDE047),
+                        modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
+                    )
+                    unitQuestions.forEach { pq ->
+                        val isSolved = solvedStates[pq.id] ?: false
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White.copy(alpha = 0.06f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = pq.title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    OutlinedButton(
+                                        onClick = { solvedStates[pq.id] = !isSolved }
+                                    ) {
+                                        Text(if (isSolved) "Hide" else "Solve")
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = pq.question,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                                AnimatedVisibility(visible = isSolved) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 10.dp)
+                                    ) {
+                                        pq.steps.forEach { step ->
+                                            Text(
+                                                text = step,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Color(0xFF86EFAC),
+                                                modifier = Modifier.padding(vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
