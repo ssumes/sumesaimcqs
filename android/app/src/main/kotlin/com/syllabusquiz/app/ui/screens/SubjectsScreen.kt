@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Build
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.app.NotificationCompat
@@ -1084,9 +1085,8 @@ private fun ProblemSolutionWebViewDialog(
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0" />
           <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-          <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-          <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
-            onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]});"></script>
+          <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+          <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
           <style>
             body {
               margin: 0; padding: 18px;
@@ -1147,6 +1147,22 @@ private fun ProblemSolutionWebViewDialog(
           <div class="question-box">$qEscaped</div>
           <div class="section-title">Step-by-Step Solution</div>
           $stepsHtml
+          <script>
+            function renderAllMath() {
+              if (typeof renderMathInElement === 'function') {
+                renderMathInElement(document.body, {
+                  delimiters: [
+                    { left: '$$', right: '$$', display: true },
+                    { left: '$', right: '$', display: false }
+                  ],
+                  throwOnError: false
+                });
+              }
+            }
+            document.addEventListener('DOMContentLoaded', renderAllMath);
+            window.addEventListener('load', renderAllMath);
+            renderAllMath();
+          </script>
         </body>
         </html>
         """.trimIndent()
@@ -1183,6 +1199,8 @@ private fun ProblemSolutionWebViewDialog(
                     factory = { ctx ->
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            webChromeClient = WebChromeClient()
                             webViewClient = WebViewClient()
                             loadDataWithBaseURL(
                                 "https://cdn.jsdelivr.net/",
