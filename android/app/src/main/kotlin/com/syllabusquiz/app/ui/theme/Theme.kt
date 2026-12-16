@@ -4,9 +4,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 
 private val GlassDarkColors = darkColorScheme(
     primary = Color(0xFF7C8CFF),
@@ -40,12 +42,34 @@ private val CompactTypography = Typography(
     labelSmall = TextStyle(fontSize = 10.sp, lineHeight = 13.sp)
 )
 
+private fun parseHexOrDefault(hex: String, fallback: Color): Color {
+    val clean = hex.trim().removePrefix("#")
+    return try {
+        when (clean.length) {
+            6 -> Color(("FF$clean").toLong(16))
+            8 -> Color(clean.toLong(16))
+            else -> fallback
+        }
+    } catch (_: Exception) {
+        fallback
+    }
+}
+
 @Composable
 fun SumesaiTheme(
+    themeKey: Any = Unit,
     content: @Composable () -> Unit
 ) {
+    val colors = remember(themeKey) {
+        val rc = try { FirebaseRemoteConfig.getInstance() } catch (_: Exception) { null }
+        val p = parseHexOrDefault(rc?.getString("theme_primary_hex").orEmpty(), Color(0xFF7C8CFF))
+        val s = parseHexOrDefault(rc?.getString("theme_secondary_hex").orEmpty(), Color(0xFF2DD4BF))
+        val bg = parseHexOrDefault(rc?.getString("theme_bg_hex").orEmpty(), Color(0xFF090D1A))
+        val surf = parseHexOrDefault(rc?.getString("theme_surface_hex").orEmpty(), Color(0xFF12182B))
+        GlassDarkColors.copy(primary = p, secondary = s, background = bg, surface = surf)
+    }
     MaterialTheme(
-        colorScheme = GlassDarkColors,
+        colorScheme = colors,
         typography = CompactTypography,
         content = content
     )

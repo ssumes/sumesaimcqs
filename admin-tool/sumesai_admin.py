@@ -123,7 +123,8 @@ class SumesaiAdminApp(tk.Tk):
         btn_row = ttk.Frame(t2)
         btn_row.pack(fill="x", padx=8, pady=(4, 4))
         ttk.Button(btn_row, text="Load", command=self.load_toggles).pack(side="left", expand=True, fill="x", padx=(0, 2))
-        ttk.Button(btn_row, text="Save All Toggles", command=self.save_all_toggles).pack(side="left", expand=True, fill="x", padx=(2, 0))
+        ttk.Button(btn_row, text="Save", command=self.save_all_toggles).pack(side="left", expand=True, fill="x", padx=2)
+        ttk.Button(btn_row, text="AI Theme", command=self.open_ai_theme_editor).pack(side="left", expand=True, fill="x", padx=(2, 0))
 
         ver_row = ttk.Frame(t2)
         ver_row.pack(fill="x", padx=8, pady=(2, 2))
@@ -179,7 +180,14 @@ class SumesaiAdminApp(tk.Tk):
         ttk.Label(s_row, text="Subject:").pack(side="left")
         self.gen_subject = ttk.Combobox(s_row, values=[])
         self.gen_subject.pack(side="left", expand=True, fill="x", padx=4)
+        self.gen_subject.bind("<<ComboboxSelected>>", lambda e: self.on_subject_picked())
         ttk.Button(s_row, text="↻", width=3, command=self.load_subject_list).pack(side="left")
+
+        qt_row = ttk.Frame(t4)
+        qt_row.pack(fill="x", padx=8, pady=2)
+        ttk.Label(qt_row, text="Quiz Title:").pack(side="left")
+        self.gen_quiz_title = tk.Entry(qt_row, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat")
+        self.gen_quiz_title.pack(side="left", expand=True, fill="x", padx=(4, 0))
 
         opt_row = ttk.Frame(t4)
         opt_row.pack(fill="x", padx=8, pady=2)
@@ -407,24 +415,37 @@ class SumesaiAdminApp(tk.Tk):
         except Exception as e:
             messagebox.showerror("File Error", str(e))
 
+    def on_subject_picked(self):
+        course = self.gen_subject.get().strip()
+        yr = getattr(self, "course_year_map", {}).get(course)
+        if yr in ("1", "2", "3", "4"):
+            self.gen_year.set(yr)
+        if not self.gen_quiz_title.get().strip():
+            self.gen_quiz_title.focus_set()
+            self.set_status(f"Enter Quiz Title & Syllabus for {course}")
+
     def load_subject_list(self):
         def task():
             try:
                 self.set_status("Loading subjects...")
-                url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects?pageSize=100"
+                url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects?pageSize=200"
                 req = urllib.request.Request(url, headers={"Authorization": f"Bearer {get_token()}"})
                 with urllib.request.urlopen(req, timeout=15) as r:
                     docs = json.loads(r.read().decode("utf-8")).get("documents", [])
-                names = []
-                self.subject_id_map = {}
+                courses = set()
+                self.course_year_map = {}
                 for d in docs:
-                    doc_id = d["name"].split("/")[-1]
-                    title = d.get("fields", {}).get("title", {}).get("stringValue") or doc_id
-                    names.append(title)
-                    self.subject_id_map[title] = doc_id
-                names = sorted(set(names))
+                    fields = d.get("fields", {})
+                    raw_name = fields.get("name", {}).get("stringValue") or fields.get("title", {}).get("stringValue") or d["name"].split("/")[-1]
+                    course = raw_name.split(" - ")[0].strip() if " - " in raw_name else raw_name.strip()
+                    if course:
+                        courses.add(course)
+                        yr = str(fields.get("year", {}).get("integerValue") or "")
+                        if yr in ("1", "2", "3", "4"):
+                            self.course_year_map[course] = yr
+                names = sorted(courses)
                 self.after(0, lambda: self.gen_subject.config(values=names))
-                self.set_status(f"Loaded {len(names)} subjects")
+                self.set_status(f"Loaded {len(names)} courses")
             except Exception as e:
                 self.set_status("Error")
                 self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
@@ -433,12 +454,13 @@ class SumesaiAdminApp(tk.Tk):
     def generate_and_upload_quiz(self):
         api_key = self.gemini_key.get().strip()
         subj = self.gen_subject.get().strip()
+        quiz_title = self.gen_quiz_title.get().strip()
         syllabus = self.syllabus_text.get("1.0", "end").strip()
         yr = self.gen_year.get()
         diff = self.gen_diff.get()
         cnt = self.gen_count.get().strip()
-        if not api_key or not subj or not syllabus or not cnt.isdigit():
-            messagebox.showwarning("Missing", "Fill Gemini Key, Subject, Count, and Syllabus.")
+        if not api_key or not subj or not quiz_title or not syllabus or not cnt.isdigit():
+            messagebox.showwarning("Missing", "Fill Gemini Key, Subject, Quiz Title, Count, and Syllabus.")
             return
         try:
             open(os.path.expanduser("~/.sumesai_admin_gemini_key"), "w", encoding="utf-8").write(api_key)
@@ -502,7 +524,10 @@ class SumesaiAdminApp(tk.Tk):
                     raise ValueError("Gemini did not return a non-empty JSON list.")
 
                 self.set_status(f"Uploading {len(questions)} {mode} items...")
-                doc_id = getattr(self, "subject_id_map", {}).get(subj) or "".join(c.lower() if c.isalnum() else "-" for c in subj).strip("-")
+                full_name = f"{subj} - {quiz_title}"
+                doc_id = "".join(c.lower() if c.isalnum() else "-" for c in full_name).strip("-")
+                while "--" in doc_id:
+                    doc_id = doc_id.replace("--", "-")
                 tok = get_token()
                 if mode == "Coding":
                     now_ms = int(time.time() * 1000)
@@ -529,30 +554,49 @@ class SumesaiAdminApp(tk.Tk):
                             r.read()
                     self.set_status(f"Uploaded {len(questions)} coding problems!")
                     return
-                q_vals = []
-                for q in questions:
-                    opts = [{"stringValue": str(o)} for o in q.get("options", [])[:4]]
-                    q_vals.append({"mapValue": {"fields": {
-                        "question": {"stringValue": str(q.get("question", ""))},
-                        "options": {"arrayValue": {"values": opts}},
-                        "correctIndex": {"integerValue": str(int(q.get("correctIndex", 0)))},
-                        "explanation": {"stringValue": str(q.get("explanation", ""))},
-                    }}})
+
                 fs_body = json.dumps({"fields": {
-                    "title": {"stringValue": subj},
-                    "subjectCode": {"stringValue": doc_id.upper()},
-                    "year": {"integerValue": yr},
+                    "name": {"stringValue": full_name},
+                    "description": {"stringValue": f"{subj} ({quiz_title})"},
+                    "syllabusSummary": {"stringValue": syllabus[:400]},
+                    "year": {"integerValue": str(yr)},
                     "difficulty": {"stringValue": diff},
-                    "questions": {"arrayValue": {"values": q_vals}},
+                    "questionCount": {"integerValue": str(len(questions))},
                 }}).encode("utf-8")
                 fs_url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects/{doc_id}"
                 fs_req = urllib.request.Request(fs_url, data=fs_body, headers={
-                    "Authorization": f"Bearer {get_token()}",
+                    "Authorization": f"Bearer {tok}",
                     "Content-Type": "application/json",
                 }, method="PATCH")
                 with urllib.request.urlopen(fs_req, timeout=20) as r:
                     r.read()
-                self.set_status(f"Uploaded {len(questions)} MCQs to {subj}!")
+
+                letters = ["A", "B", "C", "D"]
+                for idx, q in enumerate(questions, start=1):
+                    opts = [str(o) for o in q.get("options", [])[:4]]
+                    while len(opts) < 4:
+                        opts.append("")
+                    c_idx = int(q.get("correctIndex", 0))
+                    c_opt = letters[c_idx] if 0 <= c_idx < 4 else "A"
+                    q_body = json.dumps({"fields": {
+                        "questionNumber": {"integerValue": str(idx)},
+                        "prompt": {"stringValue": str(q.get("question", ""))},
+                        "optionA": {"stringValue": opts[0]},
+                        "optionB": {"stringValue": opts[1]},
+                        "optionC": {"stringValue": opts[2]},
+                        "optionD": {"stringValue": opts[3]},
+                        "correctOption": {"stringValue": c_opt},
+                        "explanation": {"stringValue": str(q.get("explanation", ""))},
+                        "difficulty": {"stringValue": diff},
+                    }}).encode("utf-8")
+                    q_url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects/{doc_id}/questions/q{idx}"
+                    q_req = urllib.request.Request(q_url, data=q_body, headers={
+                        "Authorization": f"Bearer {tok}",
+                        "Content-Type": "application/json",
+                    }, method="PATCH")
+                    with urllib.request.urlopen(q_req, timeout=20) as r:
+                        r.read()
+                self.set_status(f"Live: {full_name} ({len(questions)} MCQs)!")
             except Exception as e:
                 self.set_status("Error")
                 self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
@@ -705,6 +749,90 @@ class SumesaiAdminApp(tk.Tk):
         b_row.pack(fill="x", padx=12, pady=(0, 10))
         ttk.Button(b_row, text="Publish Update Now", command=publish_update).pack(side="left", expand=True, fill="x", padx=(0, 4))
         ttk.Button(b_row, text="Clear All Updates", command=clear_all_updates).pack(side="left", expand=True, fill="x", padx=(4, 0))
+
+    def open_ai_theme_editor(self):
+        win = tk.Toplevel(self)
+        win.title("AI UI Theme Editor")
+        win.geometry("380x240")
+        win.configure(bg="#0B1020")
+
+        ttk.Label(win, text="Edit App UI Theme with Gemini", style="Header.TLabel").pack(pady=(8, 4))
+        ttk.Label(win, text="Describe the theme (e.g. 'Cyberpunk neon purple & cyan'):").pack(anchor="w", padx=12)
+        prompt_ent = tk.Entry(win, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 9))
+        prompt_ent.pack(fill="x", padx=12, pady=(4, 8))
+
+        preview = tk.Label(win, text="Preview: #7C8CFF / #2DD4BF / #090D1A / #12182B", bg="#090D1A", fg="#7C8CFF", pady=8, font=("Segoe UI", 9, "bold"))
+        preview.pack(fill="x", padx=12, pady=(0, 8))
+
+        def apply_ai_theme():
+            desc = prompt_ent.get().strip()
+            api_key = self.gemini_key.get().strip()
+            if not desc or not api_key:
+                messagebox.showwarning("Missing", "Enter a theme description and ensure Gemini Key is set.")
+                return
+            def task():
+                try:
+                    self.set_status("Generating UI theme...")
+                    p_txt = (
+                        f"Create a dark-mode Material 3 mobile app color palette for: '{desc}'. "
+                        f"Return ONLY a JSON object with 4 6-digit hex strings: "
+                        f"\"primary\", \"secondary\", \"background\" (dark), \"surface\" (dark card)."
+                    )
+                    g_body = json.dumps({
+                        "contents": [{"parts": [{"text": p_txt}]}],
+                        "generationConfig": {"responseMimeType": "application/json"}
+                    }).encode("utf-8")
+                    resp = None
+                    for m_name in ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"]:
+                        try:
+                            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent?key={urllib.parse.quote(api_key)}"
+                            with urllib.request.urlopen(urllib.request.Request(g_url, data=g_body, headers={"Content-Type": "application/json"}, method="POST"), timeout=30) as r:
+                                resp = json.loads(r.read().decode("utf-8"))
+                            break
+                        except urllib.error.HTTPError as he:
+                            if he.code in (404, 429, 500, 503):
+                                continue
+                            raise
+                    if not resp:
+                        raise RuntimeError("All Gemini models busy. Try again.")
+                    pal = json.loads(resp["candidates"][0]["content"]["parts"][0]["text"])
+                    p_hex = str(pal.get("primary", "#7C8CFF"))
+                    s_hex = str(pal.get("secondary", "#2DD4BF"))
+                    b_hex = str(pal.get("background", "#090D1A"))
+                    u_hex = str(pal.get("surface", "#12182B"))
+
+                    tpl, etag = fetch_rc()
+                    params = tpl.setdefault("parameters", {})
+                    for k, v in [("theme_primary_hex", p_hex), ("theme_secondary_hex", s_hex), ("theme_bg_hex", b_hex), ("theme_surface_hex", u_hex)]:
+                        params.setdefault(k, {"valueType": "STRING"})["defaultValue"] = {"value": v}
+                    push_rc(tpl, etag)
+                    self.after(0, lambda: preview.config(text=f"Live: {p_hex} / {s_hex} / {b_hex} / {u_hex}", bg=b_hex, fg=p_hex))
+                    self.set_status("AI Theme applied live!")
+                except Exception as e:
+                    self.set_status("Error")
+                    self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
+            self.run_bg(task)
+
+        def reset_theme():
+            def task():
+                try:
+                    self.set_status("Resetting theme...")
+                    tpl, etag = fetch_rc()
+                    params = tpl.setdefault("parameters", {})
+                    for k, v in [("theme_primary_hex", "#7C8CFF"), ("theme_secondary_hex", "#2DD4BF"), ("theme_bg_hex", "#090D1A"), ("theme_surface_hex", "#12182B")]:
+                        params.setdefault(k, {"valueType": "STRING"})["defaultValue"] = {"value": v}
+                    push_rc(tpl, etag)
+                    self.after(0, lambda: preview.config(text="Reset to Default Theme", bg="#090D1A", fg="#7C8CFF"))
+                    self.set_status("Default theme restored!")
+                except Exception as e:
+                    self.set_status("Error")
+                    self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
+            self.run_bg(task)
+
+        r_row = ttk.Frame(win)
+        r_row.pack(fill="x", padx=12, pady=(4, 10))
+        ttk.Button(r_row, text="Apply AI Theme", command=apply_ai_theme).pack(side="left", expand=True, fill="x", padx=(0, 4))
+        ttk.Button(r_row, text="Reset Default", command=reset_theme).pack(side="left", expand=True, fill="x", padx=(4, 0))
 
 
 if __name__ == "__main__":

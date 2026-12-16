@@ -30,11 +30,27 @@
     </entry>
     <entry>
         <key>latest_version_code</key>
-        <value>22</value>
+        <value>23</value>
     </entry>
     <entry>
         <key>latest_version_name</key>
-        <value>2.8.0</value>
+        <value>2.9.0</value>
+    </entry>
+    <entry>
+        <key>theme_primary_hex</key>
+        <value>#7C8CFF</value>
+    </entry>
+    <entry>
+        <key>theme_secondary_hex</key>
+        <value>#2DD4BF</value>
+    </entry>
+    <entry>
+        <key>theme_bg_hex</key>
+        <value>#090D1A</value>
+    </entry>
+    <entry>
+        <key>theme_surface_hex</key>
+        <value>#12182B</value>
     </entry>
     <entry>
         <key>news_text</key>

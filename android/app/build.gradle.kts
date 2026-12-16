@@ -13,8 +13,8 @@ android {
         applicationId = "com.syllabusquiz.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 22
-        versionName = "2.8.0"
+        versionCode = 23
+        versionName = "2.9.0"
     }
 
     buildTypes {

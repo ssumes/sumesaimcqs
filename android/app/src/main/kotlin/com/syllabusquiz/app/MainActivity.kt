@@ -125,8 +125,8 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            SumesaiTheme {
-                var flags by remember { mutableStateOf(FeatureFlags.fromRemoteConfig(remoteConfig)) }
+            var flags by remember { mutableStateOf(FeatureFlags.fromRemoteConfig(remoteConfig)) }
+            SumesaiTheme(themeKey = flags) {
                 var savedUserName by remember { mutableStateOf(prefs.getString("user_name", "").orEmpty()) }
                 var savedUserYear by remember { mutableIntStateOf(prefs.getInt("user_year", 0)) }
                 var lastResultDetails by remember { mutableStateOf(prefs.getString("last_result_details", "").orEmpty()) }
