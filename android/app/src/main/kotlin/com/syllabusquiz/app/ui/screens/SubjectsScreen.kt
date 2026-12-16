@@ -473,6 +473,36 @@ fun SubjectsScreen(
                     }
                 }
 
+                val rcInstance = com.google.firebase.remoteconfig.FirebaseRemoteConfig.getInstance()
+                val newsText = rcInstance.getString("news_text").trim()
+                val newsPublishedAtMs = rcInstance.getLong("news_published_at_ms")
+                val isNewsActive = newsText.isNotBlank() && newsPublishedAtMs > 0L
+
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    cornerRadius = 16.dp,
+                    borderColor = if (isNewsActive) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.14f),
+                    containerColor = if (isNewsActive) Color(0xFF0284C7).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                    contentPadding = 12.dp
+                ) {
+                    Column {
+                        Text(
+                            text = "NEWS UPDATES",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isNewsActive) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.55f)
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (isNewsActive) newsText else "No news updates yet.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isNewsActive) Color.White else Color.White.copy(alpha = 0.65f)
+                        )
+                    }
+                }
+
                 GlassCard(
                     modifier = Modifier
                         .fillMaxWidth()

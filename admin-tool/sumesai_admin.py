@@ -2,7 +2,7 @@ import json
 import os
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 import urllib.request
 import urllib.error
 import time
@@ -73,11 +73,17 @@ class SumesaiAdminApp(tk.Tk):
         # Tab 1: Announce
         t1 = ttk.Frame(nb)
         nb.add(t1, text="Announce")
-        ttk.Label(t1, text="Announcement (1h expiry):").pack(anchor="w", padx=8, pady=(8, 2))
+        ttk.Label(t1, text="Announcement (1h) / News:").pack(anchor="w", padx=8, pady=(6, 2))
         self.ann_text = tk.Text(t1, height=4, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 9))
         self.ann_text.pack(fill="x", padx=8, pady=4)
-        ttk.Button(t1, text="Publish Announcement", command=self.publish_announcement).pack(fill="x", padx=8, pady=6)
-        ttk.Button(t1, text="Clear Announcement", command=self.clear_announcement).pack(fill="x", padx=8)
+        a_row = ttk.Frame(t1)
+        a_row.pack(fill="x", padx=8, pady=2)
+        ttk.Button(a_row, text="Publish Announce", command=self.publish_announcement).pack(side="left", expand=True, fill="x", padx=(0, 2))
+        ttk.Button(a_row, text="Clear Announce", command=self.clear_announcement).pack(side="left", expand=True, fill="x", padx=(2, 0))
+        n_row = ttk.Frame(t1)
+        n_row.pack(fill="x", padx=8, pady=2)
+        ttk.Button(n_row, text="Publish News", command=self.publish_news).pack(side="left", expand=True, fill="x", padx=(0, 2))
+        ttk.Button(n_row, text="Clear News", command=self.clear_news).pack(side="left", expand=True, fill="x", padx=(2, 0))
 
         # Tab 2: Toggles & Update
         t2 = ttk.Frame(nb)
@@ -131,6 +137,57 @@ class SumesaiAdminApp(tk.Tk):
         self.year_info.pack(fill="both", expand=True, padx=8, pady=2)
         ttk.Button(t3, text="Refresh Year Counts", command=self.load_years).pack(fill="x", padx=8, pady=(2, 4))
 
+        # Tab 4: Generate Quiz with Gemini
+        t4 = ttk.Frame(nb)
+        nb.add(t4, text="Generate")
+
+        key_path = os.path.expanduser("~/.sumesai_admin_gemini_key")
+        saved_key = os.environ.get("GEMINI_API_KEY", "")
+        if not saved_key and os.path.exists(key_path):
+            try:
+                saved_key = open(key_path, "r", encoding="utf-8").read().strip()
+            except Exception:
+                saved_key = ""
+
+        k_row = ttk.Frame(t4)
+        k_row.pack(fill="x", padx=8, pady=(4, 2))
+        ttk.Label(k_row, text="Gemini Key:").pack(side="left")
+        self.gemini_key = tk.Entry(k_row, show="*", bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat")
+        if saved_key:
+            self.gemini_key.insert(0, saved_key)
+        self.gemini_key.pack(side="left", expand=True, fill="x", padx=(4, 0))
+
+        s_row = ttk.Frame(t4)
+        s_row.pack(fill="x", padx=8, pady=2)
+        ttk.Label(s_row, text="Subject:").pack(side="left")
+        self.gen_subject = ttk.Combobox(s_row, values=[])
+        self.gen_subject.pack(side="left", expand=True, fill="x", padx=4)
+        ttk.Button(s_row, text="↻", width=3, command=self.load_subject_list).pack(side="left")
+
+        opt_row = ttk.Frame(t4)
+        opt_row.pack(fill="x", padx=8, pady=2)
+        ttk.Label(opt_row, text="Yr:").pack(side="left")
+        self.gen_year = ttk.Combobox(opt_row, values=["1", "2", "3", "4"], width=2, state="readonly")
+        self.gen_year.set("2")
+        self.gen_year.pack(side="left", padx=(2, 6))
+        ttk.Label(opt_row, text="Diff:").pack(side="left")
+        self.gen_diff = ttk.Combobox(opt_row, values=["easy", "medium", "hard"], width=7, state="readonly")
+        self.gen_diff.set("medium")
+        self.gen_diff.pack(side="left", padx=(2, 6))
+        ttk.Label(opt_row, text="Q:").pack(side="left")
+        self.gen_count = tk.Entry(opt_row, width=4, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat")
+        self.gen_count.insert(0, "20")
+        self.gen_count.pack(side="left", padx=2)
+
+        f_row = ttk.Frame(t4)
+        f_row.pack(fill="x", padx=8, pady=2)
+        ttk.Label(f_row, text="Syllabus:").pack(side="left")
+        ttk.Button(f_row, text="Browse File", command=self.browse_syllabus_file).pack(side="right")
+
+        self.syllabus_text = tk.Text(t4, height=4, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 8))
+        self.syllabus_text.pack(fill="both", expand=True, padx=8, pady=2)
+        ttk.Button(t4, text="Generate & Upload Quiz", command=self.generate_and_upload_quiz).pack(fill="x", padx=8, pady=(2, 4))
+
         self.status_lbl = ttk.Label(self, text="Ready", foreground="#94A3B8")
         self.status_lbl.pack(pady=(0, 6))
 
@@ -169,6 +226,40 @@ class SumesaiAdminApp(tk.Tk):
                 params.setdefault("announcement_published_at_ms", {"valueType": "NUMBER"})["defaultValue"] = {"value": "0"}
                 push_rc(tpl, etag)
                 self.set_status("Announcement cleared!")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def publish_news(self):
+        txt = self.ann_text.get("1.0", "end").strip()
+        if not txt:
+            messagebox.showwarning("Empty", "Enter a news message.")
+            return
+        def task():
+            try:
+                self.set_status("Publishing news...")
+                tpl, etag = fetch_rc()
+                params = tpl.setdefault("parameters", {})
+                params.setdefault("news_text", {"valueType": "STRING"})["defaultValue"] = {"value": txt}
+                params.setdefault("news_published_at_ms", {"valueType": "NUMBER"})["defaultValue"] = {"value": str(int(time.time() * 1000))}
+                push_rc(tpl, etag)
+                self.set_status("News live!")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def clear_news(self):
+        def task():
+            try:
+                self.set_status("Clearing news...")
+                tpl, etag = fetch_rc()
+                params = tpl.setdefault("parameters", {})
+                params.setdefault("news_text", {"valueType": "STRING"})["defaultValue"] = {"value": ""}
+                params.setdefault("news_published_at_ms", {"valueType": "NUMBER"})["defaultValue"] = {"value": "0"}
+                push_rc(tpl, etag)
+                self.set_status("News cleared!")
             except Exception as e:
                 self.set_status("Error")
                 self.after(0, lambda: messagebox.showerror("Error", str(e)))
@@ -281,6 +372,102 @@ class SumesaiAdminApp(tk.Tk):
             except Exception as e:
                 self.set_status("Error")
                 self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def browse_syllabus_file(self):
+        path = filedialog.askopenfilename(filetypes=[("Text/Syllabus", "*.txt *.md *.csv"), ("All files", "*.*")])
+        if not path:
+            return
+        try:
+            content = open(path, "r", encoding="utf-8", errors="ignore").read()
+            self.syllabus_text.delete("1.0", "end")
+            self.syllabus_text.insert("1.0", content)
+            self.set_status(f"Loaded {os.path.basename(path)}")
+        except Exception as e:
+            messagebox.showerror("File Error", str(e))
+
+    def load_subject_list(self):
+        def task():
+            try:
+                self.set_status("Loading subjects...")
+                url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects?pageSize=100"
+                req = urllib.request.Request(url, headers={"Authorization": f"Bearer {get_access_token()}"})
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    docs = json.loads(r.read().decode("utf-8")).get("documents", [])
+                names = sorted({d.get("fields", {}).get("title", {}).get("stringValue") or d["name"].split("/")[-1] for d in docs})
+                self.after(0, lambda: self.gen_subject.config(values=names))
+                self.set_status(f"Loaded {len(names)} subjects")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def generate_and_upload_quiz(self):
+        api_key = self.gemini_key.get().strip()
+        subj = self.gen_subject.get().strip()
+        syllabus = self.syllabus_text.get("1.0", "end").strip()
+        yr = self.gen_year.get()
+        diff = self.gen_diff.get()
+        cnt = self.gen_count.get().strip()
+        if not api_key or not subj or not syllabus or not cnt.isdigit():
+            messagebox.showwarning("Missing", "Fill Gemini Key, Subject, Count, and Syllabus.")
+            return
+        try:
+            open(os.path.expanduser("~/.sumesai_admin_gemini_key"), "w", encoding="utf-8").write(api_key)
+        except Exception:
+            pass
+
+        def task():
+            try:
+                self.set_status("Generating MCQs via Gemini...")
+                prompt = (
+                    f"Act as an experienced university professor and exam paper setter. "
+                    f"Generate {cnt} {diff} level MCQs for '{subj}' covering this syllabus:\n{syllabus}\n\n"
+                    f"Return ONLY a valid JSON array of objects, each with keys: "
+                    f"\"question\" (string), \"options\" (array of 4 strings), \"correctIndex\" (int 0-3), \"explanation\" (string)."
+                )
+                g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key)}"
+                g_body = json.dumps({
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"responseMimeType": "application/json"}
+                }).encode("utf-8")
+                g_req = urllib.request.Request(g_url, data=g_body, headers={"Content-Type": "application/json"}, method="POST")
+                with urllib.request.urlopen(g_req, timeout=90) as r:
+                    resp = json.loads(r.read().decode("utf-8"))
+                raw_text = resp["candidates"][0]["content"]["parts"][0]["text"]
+                questions = json.loads(raw_text)
+                if not isinstance(questions, list) or not questions:
+                    raise ValueError("Gemini did not return a non-empty JSON list.")
+
+                self.set_status(f"Uploading {len(questions)} MCQs...")
+                doc_id = "".join(c.lower() if c.isalnum() else "_" for c in subj).strip("_")
+                q_vals = []
+                for q in questions:
+                    opts = [{"stringValue": str(o)} for o in q.get("options", [])[:4]]
+                    q_vals.append({"mapValue": {"fields": {
+                        "question": {"stringValue": str(q.get("question", ""))},
+                        "options": {"arrayValue": {"values": opts}},
+                        "correctIndex": {"integerValue": str(int(q.get("correctIndex", 0)))},
+                        "explanation": {"stringValue": str(q.get("explanation", ""))},
+                    }}})
+                fs_body = json.dumps({"fields": {
+                    "title": {"stringValue": subj},
+                    "subjectCode": {"stringValue": doc_id.upper()},
+                    "year": {"integerValue": yr},
+                    "difficulty": {"stringValue": diff},
+                    "questions": {"arrayValue": {"values": q_vals}},
+                }}).encode("utf-8")
+                fs_url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects/{doc_id}"
+                fs_req = urllib.request.Request(fs_url, data=fs_body, headers={
+                    "Authorization": f"Bearer {get_access_token()}",
+                    "Content-Type": "application/json",
+                }, method="PATCH")
+                with urllib.request.urlopen(fs_req, timeout=20) as r:
+                    r.read()
+                self.set_status(f"Uploaded {len(questions)} MCQs to {subj}!")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
 

@@ -37,6 +37,14 @@
         <value>2.7.1</value>
     </entry>
     <entry>
+        <key>news_text</key>
+        <value></value>
+    </entry>
+    <entry>
+        <key>news_published_at_ms</key>
+        <value>0</value>
+    </entry>
+    <entry>
         <key>update_apk_url</key>
         <value>https://github.com/ssumes/sumesaimcqs/releases/download/v2.7.1/SUMESAI-v2.7.1.apk</value>
     </entry>
