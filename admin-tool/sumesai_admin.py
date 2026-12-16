@@ -5,6 +5,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 import urllib.request
 import urllib.error
+import urllib.parse
+import subprocess
 import time
 
 PROJECT_ID = "sumesai-quiz-app"
@@ -12,13 +14,26 @@ RC_URL = f"https://firebaseremoteconfig.googleapis.com/v1/projects/{PROJECT_ID}/
 FS_URL = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects?pageSize=200"
 
 
-def get_token() -> str:
+def get_token(force_refresh: bool = False) -> str:
     cfg = os.path.join(os.path.expanduser("~"), ".config", "configstore", "firebase-tools.json")
     if not os.path.exists(cfg):
         raise RuntimeError("Firebase CLI not logged in. Run: npx -y firebase-tools@latest login")
     with open(cfg, "r", encoding="utf-8") as f:
         data = json.load(f)
-    tok = data.get("tokens", {}).get("access_token")
+    tokens = data.get("tokens", {})
+    tok = tokens.get("access_token")
+    exp = tokens.get("expires_at") or 0
+    if force_refresh or not tok or (time.time() * 1000 >= exp - 60_000):
+        subprocess.run(
+            ["npx.cmd", "-y", "firebase-tools@latest", "projects:list", "--non-interactive"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=0x08000000,
+            timeout=45,
+        )
+        with open(cfg, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        tok = data.get("tokens", {}).get("access_token")
     if not tok:
         raise RuntimeError("No access_token in firebase-tools.json")
     return tok
@@ -190,6 +205,7 @@ class SumesaiAdminApp(tk.Tk):
 
         self.status_lbl = ttk.Label(self, text="Ready", foreground="#94A3B8")
         self.status_lbl.pack(pady=(0, 6))
+        self.after(200, self.load_subject_list)
 
     def set_status(self, msg: str):
         self.after(0, lambda: self.status_lbl.config(text=msg))
@@ -213,7 +229,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status("Announcement live!")
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def clear_announcement(self):
@@ -228,7 +244,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status("Announcement cleared!")
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def publish_news(self):
@@ -247,7 +263,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status("News live!")
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def clear_news(self):
@@ -262,7 +278,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status("News cleared!")
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def load_toggles(self):
@@ -281,7 +297,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status("Loaded current settings")
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def save_all_toggles(self):
@@ -297,7 +313,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status("All toggles saved!")
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def trigger_update(self):
@@ -314,7 +330,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status(f"latest_version_code = {code}")
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def create_subject(self):
@@ -352,7 +368,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.load_years()
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def load_years(self):
@@ -371,7 +387,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status("Loaded!")
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def browse_syllabus_file(self):
@@ -391,7 +407,7 @@ class SumesaiAdminApp(tk.Tk):
             try:
                 self.set_status("Loading subjects...")
                 url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects?pageSize=100"
-                req = urllib.request.Request(url, headers={"Authorization": f"Bearer {get_access_token()}"})
+                req = urllib.request.Request(url, headers={"Authorization": f"Bearer {get_token()}"})
                 with urllib.request.urlopen(req, timeout=15) as r:
                     docs = json.loads(r.read().decode("utf-8")).get("documents", [])
                 names = sorted({d.get("fields", {}).get("title", {}).get("stringValue") or d["name"].split("/")[-1] for d in docs})
@@ -399,7 +415,7 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status(f"Loaded {len(names)} subjects")
             except Exception as e:
                 self.set_status("Error")
-                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
 
     def generate_and_upload_quiz(self):
@@ -459,7 +475,7 @@ class SumesaiAdminApp(tk.Tk):
                 }}).encode("utf-8")
                 fs_url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects/{doc_id}"
                 fs_req = urllib.request.Request(fs_url, data=fs_body, headers={
-                    "Authorization": f"Bearer {get_access_token()}",
+                    "Authorization": f"Bearer {get_token()}",
                     "Content-Type": "application/json",
                 }, method="PATCH")
                 with urllib.request.urlopen(fs_req, timeout=20) as r:
