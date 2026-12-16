@@ -1,0 +1,288 @@
+import json
+import os
+import threading
+import tkinter as tk
+from tkinter import ttk, messagebox
+import urllib.request
+import urllib.error
+import time
+
+PROJECT_ID = "sumesai-quiz-app"
+RC_URL = f"https://firebaseremoteconfig.googleapis.com/v1/projects/{PROJECT_ID}/remoteConfig"
+FS_URL = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects?pageSize=200"
+
+
+def get_token() -> str:
+    cfg = os.path.join(os.path.expanduser("~"), ".config", "configstore", "firebase-tools.json")
+    if not os.path.exists(cfg):
+        raise RuntimeError("Firebase CLI not logged in. Run: npx -y firebase-tools@latest login")
+    with open(cfg, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    tok = data.get("tokens", {}).get("access_token")
+    if not tok:
+        raise RuntimeError("No access_token in firebase-tools.json")
+    return tok
+
+
+def fetch_rc():
+    req = urllib.request.Request(RC_URL, headers={"Authorization": f"Bearer {get_token()}"})
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        etag = resp.headers.get("ETag", "*")
+        return json.loads(resp.read().decode("utf-8")), etag
+
+
+def push_rc(template: dict, etag: str):
+    body = json.dumps(template).encode("utf-8")
+    req = urllib.request.Request(
+        RC_URL,
+        data=body,
+        method="PUT",
+        headers={
+            "Authorization": f"Bearer {get_token()}",
+            "Content-Type": "application/json; UTF-8",
+            "If-Match": etag or "*",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+class SumesaiAdminApp(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("SUMESAI Admin")
+        self.geometry("340x340")
+        self.resizable(False, False)
+        self.configure(bg="#0B1020")
+
+        style = ttk.Style(self)
+        style.theme_use("clam")
+        style.configure("TFrame", background="#0B1020")
+        style.configure("TLabel", background="#0B1020", foreground="#E2E8F0", font=("Segoe UI", 9))
+        style.configure("Header.TLabel", background="#0B1020", foreground="#2DD4BF", font=("Segoe UI", 11, "bold"))
+        style.configure("TButton", font=("Segoe UI", 9, "bold"), padding=4)
+        style.configure("TNotebook", background="#0B1020", borderwidth=0)
+        style.configure("TNotebook.Tab", background="#141C33", foreground="#94A3B8", padding=(8, 4))
+        style.map("TNotebook.Tab", background=[("selected", "#4F46E5")], foreground=[("selected", "#FFFFFF")])
+
+        ttk.Label(self, text="SUMESAI Admin (340x340)", style="Header.TLabel").pack(pady=(8, 4))
+
+        nb = ttk.Notebook(self)
+        nb.pack(fill="both", expand=True, padx=8, pady=(0, 6))
+
+        # Tab 1: Announce
+        t1 = ttk.Frame(nb)
+        nb.add(t1, text="Announce")
+        ttk.Label(t1, text="Announcement (1h expiry):").pack(anchor="w", padx=8, pady=(8, 2))
+        self.ann_text = tk.Text(t1, height=4, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 9))
+        self.ann_text.pack(fill="x", padx=8, pady=4)
+        ttk.Button(t1, text="Publish Announcement", command=self.publish_announcement).pack(fill="x", padx=8, pady=6)
+        ttk.Button(t1, text="Clear Announcement", command=self.clear_announcement).pack(fill="x", padx=8)
+
+        # Tab 2: Toggles & Update
+        t2 = ttk.Frame(nb)
+        nb.add(t2, text="Controls")
+        self.toggle_vars = {}
+        toggles = [
+            ("require_login", "Require Login"),
+            ("enable_negative_marking_prompt", "Negative Marking Prompt"),
+            ("show_projected_grade", "Projected Grade"),
+            ("show_hinglish_roast", "Hinglish Remarks"),
+            ("show_attempts_tab", "Attempts History Tab"),
+            ("show_explanation", "Answer Explanations"),
+            ("show_watermark", "Made by Sumes Watermark"),
+        ]
+        for key, label in toggles:
+            var = tk.BooleanVar(value=(key != "require_login"))
+            self.toggle_vars[key] = var
+            ttk.Checkbutton(t2, text=label, variable=var).pack(anchor="w", padx=8, pady=1)
+
+        btn_row = ttk.Frame(t2)
+        btn_row.pack(fill="x", padx=8, pady=(4, 4))
+        ttk.Button(btn_row, text="Load", command=self.load_toggles).pack(side="left", expand=True, fill="x", padx=(0, 2))
+        ttk.Button(btn_row, text="Save All Toggles", command=self.save_all_toggles).pack(side="left", expand=True, fill="x", padx=(2, 0))
+
+        ver_row = ttk.Frame(t2)
+        ver_row.pack(fill="x", padx=8, pady=(2, 2))
+        ttk.Label(ver_row, text="Ver Code:").pack(side="left")
+        self.ver_code = tk.Entry(ver_row, width=6, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat")
+        self.ver_code.insert(0, "20")
+        self.ver_code.pack(side="left", padx=4)
+        ttk.Button(ver_row, text="Trigger Update", command=self.trigger_update).pack(side="left", expand=True, fill="x")
+
+        # Tab 3: Years & New Subject
+        t3 = ttk.Frame(nb)
+        nb.add(t3, text="Years")
+        ttk.Label(t3, text="New Subject Name:").pack(anchor="w", padx=8, pady=(6, 0))
+        self.new_subj_name = tk.Entry(t3, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat")
+        self.new_subj_name.pack(fill="x", padx=8, pady=2)
+        row_f = ttk.Frame(t3)
+        row_f.pack(fill="x", padx=8, pady=2)
+        ttk.Label(row_f, text="Year:").pack(side="left")
+        self.new_subj_year = ttk.Combobox(row_f, values=["1", "2", "3", "4"], width=4, state="readonly")
+        self.new_subj_year.set("2")
+        self.new_subj_year.pack(side="left", padx=(4, 10))
+        ttk.Label(row_f, text="Diff:").pack(side="left")
+        self.new_subj_diff = ttk.Combobox(row_f, values=["easy", "medium", "hard"], width=7, state="readonly")
+        self.new_subj_diff.set("medium")
+        self.new_subj_diff.pack(side="left", padx=4)
+        ttk.Button(t3, text="Create Subject", command=self.create_subject).pack(fill="x", padx=8, pady=4)
+        self.year_info = tk.Label(t3, text="Click Refresh for Year 1-4 counts", bg="#141C33", fg="#E2E8F0", justify="left", anchor="nw", padx=8, pady=6, font=("Segoe UI", 8))
+        self.year_info.pack(fill="both", expand=True, padx=8, pady=2)
+        ttk.Button(t3, text="Refresh Year Counts", command=self.load_years).pack(fill="x", padx=8, pady=(2, 4))
+
+        self.status_lbl = ttk.Label(self, text="Ready", foreground="#94A3B8")
+        self.status_lbl.pack(pady=(0, 6))
+
+    def set_status(self, msg: str):
+        self.after(0, lambda: self.status_lbl.config(text=msg))
+
+    def run_bg(self, fn):
+        threading.Thread(target=fn, daemon=True).start()
+
+    def publish_announcement(self):
+        txt = self.ann_text.get("1.0", "end").strip()
+        if not txt:
+            messagebox.showwarning("Empty", "Enter an announcement message.")
+            return
+        def task():
+            try:
+                self.set_status("Publishing announcement...")
+                tpl, etag = fetch_rc()
+                params = tpl.setdefault("parameters", {})
+                params.setdefault("announcement_text", {"valueType": "STRING"})["defaultValue"] = {"value": txt}
+                params.setdefault("announcement_published_at_ms", {"valueType": "NUMBER"})["defaultValue"] = {"value": str(int(time.time() * 1000))}
+                push_rc(tpl, etag)
+                self.set_status("Announcement live!")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def clear_announcement(self):
+        def task():
+            try:
+                self.set_status("Clearing...")
+                tpl, etag = fetch_rc()
+                params = tpl.setdefault("parameters", {})
+                params.setdefault("announcement_text", {"valueType": "STRING"})["defaultValue"] = {"value": ""}
+                params.setdefault("announcement_published_at_ms", {"valueType": "NUMBER"})["defaultValue"] = {"value": "0"}
+                push_rc(tpl, etag)
+                self.set_status("Announcement cleared!")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def load_toggles(self):
+        def task():
+            try:
+                self.set_status("Loading Remote Config...")
+                tpl, _ = fetch_rc()
+                params = tpl.get("parameters", {})
+                for key, var in self.toggle_vars.items():
+                    val = params.get(key, {}).get("defaultValue", {}).get("value", "")
+                    if val in ("true", "false"):
+                        self.after(0, lambda v=var, b=(val == "true"): v.set(b))
+                ver = params.get("latest_version_code", {}).get("defaultValue", {}).get("value", "")
+                if ver:
+                    self.after(0, lambda v=ver: (self.ver_code.delete(0, "end"), self.ver_code.insert(0, v)))
+                self.set_status("Loaded current settings")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def save_all_toggles(self):
+        snapshot = {k: ("true" if v.get() else "false") for k, v in self.toggle_vars.items()}
+        def task():
+            try:
+                self.set_status("Saving all toggles...")
+                tpl, etag = fetch_rc()
+                params = tpl.setdefault("parameters", {})
+                for key, val in snapshot.items():
+                    params.setdefault(key, {"valueType": "BOOLEAN"})["defaultValue"] = {"value": val}
+                push_rc(tpl, etag)
+                self.set_status("All toggles saved!")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def trigger_update(self):
+        code = self.ver_code.get().strip()
+        if not code.isdigit():
+            messagebox.showwarning("Invalid", "Enter numeric versionCode.")
+            return
+        def task():
+            try:
+                self.set_status("Updating versionCode...")
+                tpl, etag = fetch_rc()
+                tpl.setdefault("parameters", {}).setdefault("latest_version_code", {"valueType": "NUMBER"})["defaultValue"] = {"value": code}
+                push_rc(tpl, etag)
+                self.set_status(f"latest_version_code = {code}")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def create_subject(self):
+        name = self.new_subj_name.get().strip()
+        yr = self.new_subj_year.get().strip()
+        diff = self.new_subj_diff.get().strip()
+        if not name:
+            messagebox.showwarning("Empty", "Enter a subject name.")
+            return
+        def task():
+            try:
+                self.set_status("Creating subject...")
+                doc_id = "".join(c if c.isalnum() or c in "-_" else "-" for c in name.lower()).strip("-")[:40]
+                url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/subjects?documentId={doc_id}"
+                body = json.dumps({
+                    "fields": {
+                        "name": {"stringValue": name},
+                        "description": {"stringValue": f"Created via SUMESAI Admin (Year {yr})"},
+                        "syllabusSummary": {"stringValue": name},
+                        "difficulty": {"stringValue": diff},
+                        "questionCount": {"integerValue": "0"},
+                        "year": {"integerValue": yr},
+                    }
+                }).encode("utf-8")
+                req = urllib.request.Request(
+                    url,
+                    data=body,
+                    method="POST",
+                    headers={"Authorization": f"Bearer {get_token()}", "Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(req, timeout=15):
+                    pass
+                self.set_status(f"Created {name} (Yr {yr})!")
+                self.after(0, lambda: self.new_subj_name.delete(0, "end"))
+                self.load_years()
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+    def load_years(self):
+        def task():
+            try:
+                self.set_status("Loading Firestore...")
+                req = urllib.request.Request(FS_URL, headers={"Authorization": f"Bearer {get_token()}"})
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                counts = {1: 0, 2: 0, 3: 0, 4: 0}
+                for d in data.get("documents", []):
+                    yr = int(d.get("fields", {}).get("year", {}).get("integerValue", "1"))
+                    counts[yr] = counts.get(yr, 0) + 1
+                summary = "\n".join([f"Year {y}: {counts[y]} quizzes" for y in (1, 2, 3, 4)])
+                self.after(0, lambda: self.year_info.config(text=summary))
+                self.set_status("Loaded!")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda: messagebox.showerror("Error", str(e)))
+        self.run_bg(task)
+
+
+if __name__ == "__main__":
+    SumesaiAdminApp().mainloop()

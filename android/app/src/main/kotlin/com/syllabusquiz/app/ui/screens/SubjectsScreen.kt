@@ -147,6 +147,7 @@ fun SubjectsScreen(
     onSignOut: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var activeYearTab by remember(userYear) { mutableIntStateOf(userYear.coerceIn(1, 4)) }
     var subjects by remember { mutableStateOf<List<Subject>>(emptyList()) }
     var attempts by remember { mutableStateOf<List<QuizAttempt>>(emptyList()) }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
@@ -205,7 +206,7 @@ fun SubjectsScreen(
     }
 
     fun checkNewQuizzes(loaded: List<Subject>) {
-        val yearSubjects = loaded.filter { it.year == userYear }
+        val yearSubjects = loaded.filter { it.year == activeYearTab }
         val knownRaw = prefs.getStringSet("known_subject_ids", null)
         val currentIds = yearSubjects.map { it.id }.toSet()
         if (knownRaw == null) {
@@ -565,6 +566,27 @@ fun SubjectsScreen(
                     }
                 }
 
+                TabRow(
+                    selectedTabIndex = (activeYearTab - 1).coerceIn(0, 3),
+                    containerColor = Color.White.copy(alpha = 0.04f),
+                    contentColor = Color.White,
+                    indicator = { tabPositions ->
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[(activeYearTab - 1).coerceIn(0, 3)]),
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                ) {
+                    listOf("1st Yr", "2nd Yr", "3rd Yr", "4th Yr").forEachIndexed { idx, label ->
+                        val yr = idx + 1
+                        Tab(
+                            selected = activeYearTab == yr,
+                            onClick = { activeYearTab = yr },
+                            text = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                        )
+                    }
+                }
+
                 if (showAttemptsTab && uid.isNotBlank()) {
                     TabRow(
                         selectedTabIndex = selectedTab,
@@ -598,8 +620,8 @@ fun SubjectsScreen(
                     onRefresh = { refreshData(silent = false, fromPull = true) },
                     modifier = Modifier.weight(1f)
                 ) {
-                    val yearSubjects = remember(subjects, userYear) {
-                        subjects.filter { it.year == userYear }
+                    val yearSubjects = remember(subjects, activeYearTab) {
+                        subjects.filter { it.year == activeYearTab }
                     }
                     when {
                         isLoading -> {
@@ -632,7 +654,7 @@ fun SubjectsScreen(
                                 ) {
                                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                                         Text(
-                                            text = "Content for Year $userYear is not updated yet",
+                                            text = "Content for Year $activeYearTab is not updated yet",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             color = Color.White
@@ -803,7 +825,7 @@ fun SubjectsScreen(
                                 isSendingRequest = true
                                 val res = SheetLogger.sendRequestedContent(
                                     userName = userName,
-                                    requestedText = "$txt (Year $userYear)",
+                                    requestedText = "$txt (Year $activeYearTab)",
                                     resultDetails = lastResultDetails
                                 )
                                 isSendingRequest = false
