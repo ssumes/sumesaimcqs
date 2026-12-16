@@ -6,7 +6,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.BitmapFactory
 import android.os.Build
+import android.util.Base64
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -14,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import com.syllabusquiz.app.MainActivity
 import com.syllabusquiz.app.R
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,21 +27,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
@@ -49,6 +58,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -64,6 +76,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,10 +87,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -147,10 +165,61 @@ fun SubjectsScreen(
     onSignOut: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var bottomTab by remember { mutableIntStateOf(0) } // 0 = Tests, 1 = Updates
     var activeYearTab by remember(userYear) { mutableIntStateOf(userYear.coerceIn(1, 4)) }
     var subjects by remember { mutableStateOf<List<Subject>>(emptyList()) }
     var attempts by remember { mutableStateOf<List<QuizAttempt>>(emptyList()) }
+    var newsUpdates by remember { mutableStateOf<List<NewsUpdateItem>>(emptyList()) }
+    var codingProblems by remember { mutableStateOf<List<CodingProblemItem>>(emptyList()) }
+    var selectedCodingProblem by remember { mutableStateOf<CodingProblemItem?>(null) }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+
+    DisposableEffect(Unit) {
+        val db = FirebaseFirestore.getInstance()
+        val newsReg = db.collection("news_updates")
+            .orderBy("createdAtMs", Query.Direction.DESCENDING)
+            .limit(30)
+            .addSnapshotListener { snap, _ ->
+                if (snap != null) {
+                    newsUpdates = snap.documents.map { doc ->
+                        NewsUpdateItem(
+                            id = doc.id,
+                            title = doc.getString("title").orEmpty(),
+                            body = doc.getString("body").orEmpty(),
+                            imageBase64 = doc.getString("imageBase64").orEmpty(),
+                            layout = doc.getString("layout") ?: "photo_and_news",
+                            align = doc.getString("align") ?: "left",
+                            createdAtMs = doc.getLong("createdAtMs") ?: 0L
+                        )
+                    }
+                }
+            }
+        val codeReg = db.collection("coding_problems")
+            .orderBy("createdAtMs", Query.Direction.DESCENDING)
+            .limit(50)
+            .addSnapshotListener { snap, _ ->
+                if (snap != null) {
+                    codingProblems = snap.documents.map { doc ->
+                        CodingProblemItem(
+                            id = doc.id,
+                            subjectCode = doc.getString("subjectCode").orEmpty(),
+                            title = doc.getString("title").orEmpty(),
+                            language = doc.getString("language") ?: "C++",
+                            difficulty = doc.getString("difficulty") ?: "medium",
+                            problemStatement = doc.getString("problemStatement").orEmpty(),
+                            sampleInput = doc.getString("sampleInput").orEmpty(),
+                            sampleOutput = doc.getString("sampleOutput").orEmpty(),
+                            starterCode = doc.getString("starterCode").orEmpty(),
+                            solutionCode = doc.getString("solutionCode").orEmpty()
+                        )
+                    }
+                }
+            }
+        onDispose {
+            newsReg.remove()
+            codeReg.remove()
+        }
+    }
     var isLoading by remember { mutableStateOf(true) }
     var isRefreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -355,6 +424,39 @@ fun SubjectsScreen(
     ) {
         Scaffold(
             containerColor = Color.Transparent,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = Color(0xFF0E1528).copy(alpha = 0.94f),
+                    contentColor = Color.White
+                ) {
+                    NavigationBarItem(
+                        selected = bottomTab == 0,
+                        onClick = { bottomTab = 0 },
+                        icon = { Icon(Icons.Default.Quiz, contentDescription = "Tests") },
+                        label = { Text("Tests") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFF2DD4BF),
+                            selectedTextColor = Color(0xFF2DD4BF),
+                            unselectedIconColor = Color.White.copy(alpha = 0.6f),
+                            unselectedTextColor = Color.White.copy(alpha = 0.6f),
+                            indicatorColor = Color(0xFF2DD4BF).copy(alpha = 0.16f)
+                        )
+                    )
+                    NavigationBarItem(
+                        selected = bottomTab == 1,
+                        onClick = { bottomTab = 1 },
+                        icon = { Icon(Icons.Default.Newspaper, contentDescription = "Updates") },
+                        label = { Text("Updates") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFF38BDF8),
+                            selectedTextColor = Color(0xFF38BDF8),
+                            unselectedIconColor = Color.White.copy(alpha = 0.6f),
+                            unselectedTextColor = Color.White.copy(alpha = 0.6f),
+                            indicatorColor = Color(0xFF38BDF8).copy(alpha = 0.16f)
+                        )
+                    )
+                }
+            },
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -392,6 +494,14 @@ fun SubjectsScreen(
                 )
             }
         ) { innerPadding ->
+            if (bottomTab == 1) {
+                UpdatesFeedScreen(
+                    newsUpdates = newsUpdates,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -745,6 +855,44 @@ fun SubjectsScreen(
                                                 }
                                             )
                                         }
+                                        val isCseCodingSubject = group.groupName.contains("CSE202", ignoreCase = true) ||
+                                            group.groupName.contains("CSE 202", ignoreCase = true) ||
+                                            group.groupName.contains("CSE205", ignoreCase = true) ||
+                                            group.groupName.contains("CSE 205", ignoreCase = true)
+                                        if (isCseCodingSubject) {
+                                            val matchingCode = codingProblems.filter { cp ->
+                                                group.groupName.replace(" ", "").contains(cp.subjectCode.replace(" ", ""), ignoreCase = true)
+                                            }
+                                            if (matchingCode.isNotEmpty()) {
+                                                val codeKey = "CODING_${group.groupName}"
+                                                val codeExpanded = expandedGroups[codeKey] ?: false
+                                                CodingProblemsDropdownCard(
+                                                    subjectLabel = group.groupName,
+                                                    problems = matchingCode,
+                                                    expanded = codeExpanded,
+                                                    onToggleExpand = { expandedGroups[codeKey] = !codeExpanded },
+                                                    onSelectProblem = { selectedCodingProblem = it }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    val ungroupedCoding = codingProblems.filter { cp ->
+                                        activeYearTab == 2 && groups.none { g ->
+                                            g.groupName.replace(" ", "").contains(cp.subjectCode.replace(" ", ""), ignoreCase = true)
+                                        }
+                                    }
+                                    if (ungroupedCoding.isNotEmpty()) {
+                                        item(key = "CSE_CODING_EXTRA") {
+                                            val codeKey = "CODING_CSE_EXTRA"
+                                            val codeExpanded = expandedGroups[codeKey] ?: false
+                                            CodingProblemsDropdownCard(
+                                                subjectLabel = "CSE202 & CSE205 Coding Practice",
+                                                problems = ungroupedCoding,
+                                                expanded = codeExpanded,
+                                                onToggleExpand = { expandedGroups[codeKey] = !codeExpanded },
+                                                onSelectProblem = { selectedCodingProblem = it }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -797,7 +945,15 @@ fun SubjectsScreen(
                     }
                 }
             }
+            }
         }
+    }
+
+    selectedCodingProblem?.let { cp ->
+        CodingProblemDialog(
+            problem = cp,
+            onDismiss = { selectedCodingProblem = null }
+        )
     }
 
     if (showRequestDialog) {
@@ -1264,6 +1420,322 @@ private fun ProblemSolutionWebViewDialog(
                         }
                     }
                 )
+            }
+        }
+    }
+}
+
+private data class NewsUpdateItem(
+    val id: String,
+    val title: String,
+    val body: String,
+    val imageBase64: String,
+    val layout: String,
+    val align: String,
+    val createdAtMs: Long
+)
+
+private data class CodingProblemItem(
+    val id: String,
+    val subjectCode: String,
+    val title: String,
+    val language: String,
+    val difficulty: String,
+    val problemStatement: String,
+    val sampleInput: String,
+    val sampleOutput: String,
+    val starterCode: String,
+    val solutionCode: String
+)
+
+@Composable
+private fun UpdatesFeedScreen(
+    newsUpdates: List<NewsUpdateItem>,
+    modifier: Modifier = Modifier
+) {
+    val oneDayMs = 24L * 60L * 60L * 1000L
+    val nowMs = System.currentTimeMillis()
+    val activeUpdates = remember(newsUpdates, nowMs) {
+        newsUpdates.filter { it.createdAtMs <= 0L || (nowMs - it.createdAtMs) in 0L..oneDayMs }
+    }
+
+    if (activeUpdates.isEmpty()) {
+        Box(
+            modifier = modifier.padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "No updates published yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.72f)
+                )
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = modifier,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            items(activeUpdates, key = { it.id }) { item ->
+                val textAlign = when (item.align.lowercase()) {
+                    "center" -> TextAlign.Center
+                    "right" -> TextAlign.End
+                    else -> TextAlign.Start
+                }
+                val hAlign = when (item.align.lowercase()) {
+                    "center" -> Alignment.CenterHorizontally
+                    "right" -> Alignment.End
+                    else -> Alignment.Start
+                }
+                val bitmap = remember(item.imageBase64) {
+                    if (item.imageBase64.isBlank()) null
+                    else try {
+                        val bytes = Base64.decode(item.imageBase64, Base64.DEFAULT)
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18.dp,
+                    borderColor = Color(0xFF38BDF8).copy(alpha = 0.45f),
+                    containerColor = Color(0xFF0F172A).copy(alpha = 0.72f),
+                    contentPadding = 14.dp
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = hAlign
+                    ) {
+                        if (item.layout != "news_only" && bitmap != null) {
+                            Image(
+                                bitmap = bitmap,
+                                contentDescription = item.title.ifBlank { "Update Image" },
+                                contentScale = ContentScale.FillWidth,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 260.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                            )
+                            if (item.layout != "photo_only" && (item.title.isNotBlank() || item.body.isNotBlank())) {
+                                Spacer(Modifier.height(10.dp))
+                            }
+                        }
+                        if (item.layout != "photo_only") {
+                            if (item.title.isNotBlank()) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    textAlign = textAlign,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (item.body.isNotBlank()) {
+                                if (item.title.isNotBlank()) Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = item.body,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White.copy(alpha = 0.88f),
+                                    textAlign = textAlign,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodingProblemsDropdownCard(
+    subjectLabel: String,
+    problems: List<CodingProblemItem>,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onSelectProblem: (CodingProblemItem) -> Unit
+) {
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 20.dp,
+        borderColor = Color(0xFF38BDF8).copy(alpha = 0.35f),
+        contentPadding = 16.dp
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleExpand() },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "$subjectLabel - Coding Questions",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    GlassBadge(text = "${problems.size} Coding Problems")
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    tint = Color(0xFF38BDF8)
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(modifier = Modifier.padding(top = 12.dp)) {
+                    problems.forEachIndexed { idx, cp ->
+                        if (idx > 0) {
+                            HorizontalDivider(
+                                color = Color.White.copy(alpha = 0.1f),
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectProblem(cp) }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = cp.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    GlassBadge(text = cp.language)
+                                    GlassBadge(text = cp.difficulty.replaceFirstChar { it.uppercase() })
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.Default.Code,
+                                contentDescription = "Open Problem",
+                                tint = Color(0xFF38BDF8)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodingProblemDialog(
+    problem: CodingProblemItem,
+    onDismiss: () -> Unit
+) {
+    var userCode by remember(problem.id) { mutableStateOf(problem.starterCode) }
+    var showSolution by remember(problem.id) { mutableStateOf(false) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF0B1120)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${problem.subjectCode} • ${problem.language}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF38BDF8),
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = problem.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    OutlinedButton(onClick = onDismiss) { Text("Close") }
+                }
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = problem.problemStatement,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White
+                    )
+                    if (problem.sampleInput.isNotBlank() || problem.sampleOutput.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Sample Input:\n${problem.sampleInput}\n\nSample Output:\n${problem.sampleOutput}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = Color(0xFF93C5FD)
+                        )
+                    }
+                }
+                Text(
+                    text = "Your Code",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
+                OutlinedTextField(
+                    value = userCode,
+                    onValueChange = { userCode = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 140.dp),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        color = Color.White
+                    ),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF38BDF8),
+                        unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    )
+                )
+                Button(
+                    onClick = { showSolution = !showSolution },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (showSolution) "Hide Solution" else "Show Solution")
+                }
+                if (showSolution) {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        borderColor = Color(0xFF34D399).copy(alpha = 0.5f)
+                    ) {
+                        Text(
+                            text = problem.solutionCode,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = Color(0xFFA7F3D0)
+                        )
+                    }
+                }
             }
         }
     }

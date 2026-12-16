@@ -49,6 +49,16 @@ rules_version = '2';
 //   - completedAt: timestamp (optional) - Attempt completion timestamp
 //   - answers: map (required, max 1000 entries) - Map of question answers
 //
+// Collection: news_updates
+// Document ID: {newsId}
+// Fields (published via Admin SDK only):
+//   - Admin-published news/announcement fields (client writes denied)
+//
+// Collection: coding_problems
+// Document ID: {problemId}
+// Fields (published via Admin SDK only):
+//   - Admin-published coding problem fields (client writes denied)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -205,6 +215,18 @@ service cloud.firestore {
         allow read: if true;
         allow write: if false;
       }
+    }
+
+    // News updates: publicly readable by anyone (including guests); writes only via Admin SDK
+    match /news_updates/{newsId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Coding problems: publicly readable by anyone (including guests); writes only via Admin SDK
+    match /coding_problems/{problemId} {
+      allow read: if true;
+      allow write: if false;
     }
 
     // Default deny all other paths

@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import threading
@@ -99,6 +100,7 @@ class SumesaiAdminApp(tk.Tk):
         n_row.pack(fill="x", padx=8, pady=2)
         ttk.Button(n_row, text="Publish News", command=self.publish_news).pack(side="left", expand=True, fill="x", padx=(0, 2))
         ttk.Button(n_row, text="Clear News", command=self.clear_news).pack(side="left", expand=True, fill="x", padx=(2, 0))
+        ttk.Button(t1, text="Open Full News Drafter (Photo + Align)", command=self.open_news_drafter).pack(fill="x", padx=8, pady=(4, 2))
 
         # Tab 2: Toggles & Update
         t2 = ttk.Frame(nb)
@@ -196,7 +198,10 @@ class SumesaiAdminApp(tk.Tk):
 
         f_row = ttk.Frame(t4)
         f_row.pack(fill="x", padx=8, pady=2)
-        ttk.Label(f_row, text="Syllabus:").pack(side="left")
+        ttk.Label(f_row, text="Mode:").pack(side="left")
+        self.gen_mode = ttk.Combobox(f_row, values=["MCQ", "Coding"], width=7, state="readonly")
+        self.gen_mode.set("MCQ")
+        self.gen_mode.pack(side="left", padx=(4, 6))
         ttk.Button(f_row, text="Browse File", command=self.browse_syllabus_file).pack(side="right")
 
         self.syllabus_text = tk.Text(t4, height=4, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 8))
@@ -410,7 +415,14 @@ class SumesaiAdminApp(tk.Tk):
                 req = urllib.request.Request(url, headers={"Authorization": f"Bearer {get_token()}"})
                 with urllib.request.urlopen(req, timeout=15) as r:
                     docs = json.loads(r.read().decode("utf-8")).get("documents", [])
-                names = sorted({d.get("fields", {}).get("title", {}).get("stringValue") or d["name"].split("/")[-1] for d in docs})
+                names = []
+                self.subject_id_map = {}
+                for d in docs:
+                    doc_id = d["name"].split("/")[-1]
+                    title = d.get("fields", {}).get("title", {}).get("stringValue") or doc_id
+                    names.append(title)
+                    self.subject_id_map[title] = doc_id
+                names = sorted(set(names))
                 self.after(0, lambda: self.gen_subject.config(values=names))
                 self.set_status(f"Loaded {len(names)} subjects")
             except Exception as e:
@@ -433,30 +445,90 @@ class SumesaiAdminApp(tk.Tk):
         except Exception:
             pass
 
+        mode = self.gen_mode.get() if hasattr(self, "gen_mode") else "MCQ"
+
         def task():
             try:
-                self.set_status("Generating MCQs via Gemini...")
-                prompt = (
-                    f"Act as an experienced university professor and exam paper setter. "
-                    f"Generate {cnt} {diff} level MCQs for '{subj}' covering this syllabus:\n{syllabus}\n\n"
-                    f"Return ONLY a valid JSON array of objects, each with keys: "
-                    f"\"question\" (string), \"options\" (array of 4 strings), \"correctIndex\" (int 0-3), \"explanation\" (string)."
-                )
-                g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key)}"
+                self.set_status(f"Generating {mode} via Gemini...")
+                if mode == "Coding":
+                    prompt = (
+                        f"Act as a university computer science professor. "
+                        f"Generate {cnt} {diff} level coding problems for '{subj}' covering:\n{syllabus}\n\n"
+                        f"Return ONLY a valid JSON array of objects, each with keys: "
+                        f"\"title\" (string), \"language\" (e.g. \"C++\" or \"Python\"), "
+                        f"\"problemStatement\" (string), \"sampleInput\" (string), \"sampleOutput\" (string), "
+                        f"\"starterCode\" (string), \"solutionCode\" (string)."
+                    )
+                else:
+                    prompt = (
+                        f"Act as an experienced university professor and exam paper setter. "
+                        f"Generate {cnt} {diff} level MCQs for '{subj}' covering this syllabus:\n{syllabus}\n\n"
+                        f"Return ONLY a valid JSON array of objects, each with keys: "
+                        f"\"question\" (string), \"options\" (array of 4 strings), \"correctIndex\" (int 0-3), \"explanation\" (string)."
+                    )
+                models_to_try = [
+                    "gemini-3.5-flash-lite",
+                    "gemini-3.1-flash-lite",
+                    "gemini-flash-lite-latest",
+                    "gemini-flash-latest",
+                    "gemini-3-flash-preview",
+                    "gemini-2.5-flash-lite",
+                ]
                 g_body = json.dumps({
                     "contents": [{"parts": [{"text": prompt}]}],
                     "generationConfig": {"responseMimeType": "application/json"}
                 }).encode("utf-8")
-                g_req = urllib.request.Request(g_url, data=g_body, headers={"Content-Type": "application/json"}, method="POST")
-                with urllib.request.urlopen(g_req, timeout=90) as r:
-                    resp = json.loads(r.read().decode("utf-8"))
+                resp = None
+                last_err = None
+                for m_name in models_to_try:
+                    self.set_status(f"Generating ({m_name})...")
+                    g_url = f"https://generativelanguage.googleapis.com/v1beta/models/{m_name}:generateContent?key={urllib.parse.quote(api_key)}"
+                    g_req = urllib.request.Request(g_url, data=g_body, headers={"Content-Type": "application/json"}, method="POST")
+                    try:
+                        with urllib.request.urlopen(g_req, timeout=90) as r:
+                            resp = json.loads(r.read().decode("utf-8"))
+                        break
+                    except urllib.error.HTTPError as he:
+                        detail = he.read().decode("utf-8", errors="ignore")
+                        last_err = f"HTTP {he.code} ({m_name}): {detail[:300]}"
+                        if he.code in (404, 429, 500, 503):
+                            continue
+                        raise RuntimeError(last_err)
+                if resp is None:
+                    raise RuntimeError(last_err or "All Gemini models failed.")
                 raw_text = resp["candidates"][0]["content"]["parts"][0]["text"]
                 questions = json.loads(raw_text)
                 if not isinstance(questions, list) or not questions:
                     raise ValueError("Gemini did not return a non-empty JSON list.")
 
-                self.set_status(f"Uploading {len(questions)} MCQs...")
-                doc_id = "".join(c.lower() if c.isalnum() else "_" for c in subj).strip("_")
+                self.set_status(f"Uploading {len(questions)} {mode} items...")
+                doc_id = getattr(self, "subject_id_map", {}).get(subj) or "".join(c.lower() if c.isalnum() else "-" for c in subj).strip("-")
+                tok = get_token()
+                if mode == "Coding":
+                    now_ms = int(time.time() * 1000)
+                    for idx, q in enumerate(questions):
+                        cid = f"{doc_id}_{now_ms}_{idx}"
+                        c_body = json.dumps({"fields": {
+                            "subjectCode": {"stringValue": subj.upper()},
+                            "title": {"stringValue": str(q.get("title", f"Problem {idx+1}"))},
+                            "language": {"stringValue": str(q.get("language", "C++"))},
+                            "difficulty": {"stringValue": diff},
+                            "problemStatement": {"stringValue": str(q.get("problemStatement", ""))},
+                            "sampleInput": {"stringValue": str(q.get("sampleInput", ""))},
+                            "sampleOutput": {"stringValue": str(q.get("sampleOutput", ""))},
+                            "starterCode": {"stringValue": str(q.get("starterCode", ""))},
+                            "solutionCode": {"stringValue": str(q.get("solutionCode", ""))},
+                            "createdAtMs": {"integerValue": str(now_ms + idx)},
+                        }}).encode("utf-8")
+                        c_url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/coding_problems/{cid}"
+                        c_req = urllib.request.Request(c_url, data=c_body, headers={
+                            "Authorization": f"Bearer {tok}",
+                            "Content-Type": "application/json",
+                        }, method="PATCH")
+                        with urllib.request.urlopen(c_req, timeout=20) as r:
+                            r.read()
+                    self.set_status(f"Uploaded {len(questions)} coding problems!")
+                    return
                 q_vals = []
                 for q in questions:
                     opts = [{"stringValue": str(o)} for o in q.get("options", [])[:4]]
@@ -485,6 +557,154 @@ class SumesaiAdminApp(tk.Tk):
                 self.set_status("Error")
                 self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
         self.run_bg(task)
+
+    def _purge_old_news(self, tok: str):
+        try:
+            url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/news_updates?pageSize=100"
+            req = urllib.request.Request(url, headers={"Authorization": f"Bearer {tok}"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                docs = json.loads(r.read().decode("utf-8")).get("documents", [])
+            cutoff_ms = int((time.time() - 86400) * 1000)
+            for d in docs:
+                created = int(d.get("fields", {}).get("createdAtMs", {}).get("integerValue", 0) or 0)
+                if created and created < cutoff_ms:
+                    d_url = f"https://firestore.googleapis.com/v1/{d['name']}"
+                    d_req = urllib.request.Request(d_url, headers={"Authorization": f"Bearer {tok}"}, method="DELETE")
+                    try:
+                        urllib.request.urlopen(d_req, timeout=10).read()
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    def open_news_drafter(self):
+        win = tk.Toplevel(self)
+        win.title("SUMESAI News Drafter")
+        win.geometry("480x500")
+        win.configure(bg="#0B1020")
+
+        ttk.Label(win, text="Full News Drafter (Auto-expires in 24h)", style="Header.TLabel").pack(pady=(8, 4))
+
+        ttk.Label(win, text="Headline / Title:").pack(anchor="w", padx=12)
+        title_ent = tk.Entry(win, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 10))
+        title_ent.pack(fill="x", padx=12, pady=(2, 6))
+
+        opt_f = ttk.Frame(win)
+        opt_f.pack(fill="x", padx=12, pady=2)
+        ttk.Label(opt_f, text="Layout:").pack(side="left")
+        layout_cb = ttk.Combobox(opt_f, values=["photo_and_news", "photo_only", "news_only"], width=15, state="readonly")
+        layout_cb.set("photo_and_news")
+        layout_cb.pack(side="left", padx=(4, 12))
+        ttk.Label(opt_f, text="Align:").pack(side="left")
+        align_cb = ttk.Combobox(opt_f, values=["left", "center", "right"], width=8, state="readonly")
+        align_cb.set("left")
+        align_cb.pack(side="left", padx=4)
+
+        img_state = {"b64": "", "name": "No image selected"}
+        img_lbl = ttk.Label(win, text=img_state["name"], foreground="#94A3B8")
+        img_lbl.pack(anchor="w", padx=12, pady=(6, 2))
+
+        def pick_img():
+            path = filedialog.askopenfilename(filetypes=[("Images", "*.png *.jpg *.jpeg *.webp"), ("All files", "*.*")])
+            if not path:
+                return
+            try:
+                raw = open(path, "rb").read()
+                if len(raw) > 550_000:
+                    try:
+                        from PIL import Image
+                        import io
+                        im = Image.open(path).convert("RGB")
+                        im.thumbnail((1080, 1080))
+                        buf = io.BytesIO()
+                        im.save(buf, format="JPEG", quality=75)
+                        raw = buf.getvalue()
+                    except Exception:
+                        messagebox.showwarning("Too Large", "Image > 550KB and Pillow not installed; please choose a smaller image.")
+                        return
+                img_state["b64"] = base64.b64encode(raw).decode("ascii")
+                img_state["name"] = f"Attached: {os.path.basename(path)} ({len(raw)//1024} KB)"
+                img_lbl.config(text=img_state["name"])
+            except Exception as e:
+                messagebox.showerror("Image Error", str(e))
+
+        def clear_img():
+            img_state["b64"] = ""
+            img_state["name"] = "No image selected"
+            img_lbl.config(text=img_state["name"])
+
+        i_row = ttk.Frame(win)
+        i_row.pack(fill="x", padx=12, pady=2)
+        ttk.Button(i_row, text="Pick Photo", command=pick_img).pack(side="left", expand=True, fill="x", padx=(0, 4))
+        ttk.Button(i_row, text="Clear Photo", command=clear_img).pack(side="left", expand=True, fill="x", padx=(4, 0))
+
+        ttk.Label(win, text="News Body:").pack(anchor="w", padx=12, pady=(6, 2))
+        body_txt = tk.Text(win, height=9, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 9))
+        body_txt.pack(fill="both", expand=True, padx=12, pady=(0, 8))
+
+        def publish_update():
+            t = title_ent.get().strip()
+            b = body_txt.get("1.0", "end").strip()
+            lay = layout_cb.get()
+            aln = align_cb.get()
+            b64 = img_state["b64"]
+            if lay == "photo_only" and not b64:
+                messagebox.showwarning("Missing Photo", "Pick a photo for photo_only layout.")
+                return
+            if lay != "photo_only" and not t and not b and not b64:
+                messagebox.showwarning("Empty", "Add a title, news body, or photo.")
+                return
+            def task():
+                try:
+                    self.set_status("Publishing update...")
+                    tok = get_token()
+                    self._purge_old_news(tok)
+                    now_ms = int(time.time() * 1000)
+                    nid = f"news_{now_ms}"
+                    n_body = json.dumps({"fields": {
+                        "title": {"stringValue": t},
+                        "body": {"stringValue": b},
+                        "imageBase64": {"stringValue": b64},
+                        "layout": {"stringValue": lay},
+                        "align": {"stringValue": aln},
+                        "createdAtMs": {"integerValue": str(now_ms)},
+                    }}).encode("utf-8")
+                    n_url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/news_updates/{nid}"
+                    n_req = urllib.request.Request(n_url, data=n_body, headers={
+                        "Authorization": f"Bearer {tok}",
+                        "Content-Type": "application/json",
+                    }, method="PATCH")
+                    with urllib.request.urlopen(n_req, timeout=25) as r:
+                        r.read()
+                    self.set_status("Update published live!")
+                    self.after(0, lambda: messagebox.showinfo("Published", "News update is now live in SUMESAI!"))
+                except Exception as e:
+                    self.set_status("Error")
+                    self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
+            self.run_bg(task)
+
+        def clear_all_updates():
+            def task():
+                try:
+                    self.set_status("Clearing updates...")
+                    tok = get_token()
+                    url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/news_updates?pageSize=100"
+                    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {tok}"})
+                    with urllib.request.urlopen(req, timeout=15) as r:
+                        docs = json.loads(r.read().decode("utf-8")).get("documents", [])
+                    for d in docs:
+                        d_url = f"https://firestore.googleapis.com/v1/{d['name']}"
+                        urllib.request.urlopen(urllib.request.Request(d_url, headers={"Authorization": f"Bearer {tok}"}, method="DELETE"), timeout=10).read()
+                    self.set_status("All updates cleared!")
+                except Exception as e:
+                    self.set_status("Error")
+                    self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
+            self.run_bg(task)
+
+        b_row = ttk.Frame(win)
+        b_row.pack(fill="x", padx=12, pady=(0, 10))
+        ttk.Button(b_row, text="Publish Update Now", command=publish_update).pack(side="left", expand=True, fill="x", padx=(0, 4))
+        ttk.Button(b_row, text="Clear All Updates", command=clear_all_updates).pack(side="left", expand=True, fill="x", padx=(4, 0))
 
 
 if __name__ == "__main__":
