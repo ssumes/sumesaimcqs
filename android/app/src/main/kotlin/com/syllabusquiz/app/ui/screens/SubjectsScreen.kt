@@ -532,12 +532,12 @@ fun SubjectsScreen(
                     borderColor = if (isAnnouncementActive) {
                         Color(0xFF2DD4BF)
                     } else {
-                        Color.White.copy(alpha = 0.14f)
+                        Color.Unspecified
                     },
                     containerColor = if (isAnnouncementActive) {
                         Color(0xFF0D9488).copy(alpha = 0.26f)
                     } else {
-                        Color.White.copy(alpha = 0.06f)
+                        Color.Unspecified
                     },
                     contentPadding = 12.dp
                 ) {
@@ -593,8 +593,8 @@ fun SubjectsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     cornerRadius = 16.dp,
-                    borderColor = if (isNewsActive) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.14f),
-                    containerColor = if (isNewsActive) Color(0xFF0284C7).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                    borderColor = if (isNewsActive) Color(0xFF38BDF8) else Color.Unspecified,
+                    containerColor = if (isNewsActive) Color(0xFF0284C7).copy(alpha = 0.22f) else Color.Unspecified,
                     contentPadding = 12.dp
                 ) {
                     Column {
@@ -618,7 +618,8 @@ fun SubjectsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     cornerRadius = 16.dp,
-                    contentPadding = 10.dp
+                    contentPadding = 10.dp,
+                    debossed = true
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

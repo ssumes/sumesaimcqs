@@ -364,12 +364,12 @@ fun QuizScreen(
                             val borderColor = if (isSelected) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                Color.White.copy(alpha = 0.16f)
+                                Color.Unspecified
                             }
                             val containerColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
                             } else {
-                                Color.White.copy(alpha = 0.07f)
+                                Color.Unspecified
                             }
 
                             GlassCard(
@@ -395,7 +395,8 @@ fun QuizScreen(
                                 cornerRadius = 16.dp,
                                 borderColor = borderColor,
                                 containerColor = containerColor,
-                                contentPadding = 14.dp
+                                contentPadding = 14.dp,
+                                debossed = isSelected
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
