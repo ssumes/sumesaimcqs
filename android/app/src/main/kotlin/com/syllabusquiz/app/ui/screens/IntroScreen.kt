@@ -57,9 +57,9 @@ fun IntroScreen(onFinished: () -> Unit) {
                 letterSpacing = 4.sp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFFFFFFFF),
-                        Color(0xFFA5B4FC),
-                        Color(0xFF5EEAD4)
+                        Color(0xFFFAF7FF),
+                        Color(0xFFA78BFA),
+                        Color(0xFF34D399)
                     )
                 )
             )

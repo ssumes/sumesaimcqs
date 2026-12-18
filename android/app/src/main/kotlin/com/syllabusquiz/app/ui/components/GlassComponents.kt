@@ -8,12 +8,17 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
@@ -32,76 +37,77 @@ fun GlassyBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val bg = MaterialTheme.colorScheme.background
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
-                Brush.linearGradient(
+                Brush.verticalGradient(
                     colors = listOf(
-                        lerp(bg, Color.White, 0.03f),
+                        lerp(bg, primary, 0.08f),
                         bg,
-                        lerp(bg, Color.Black, 0.10f)
+                        lerp(bg, Color.Black, 0.14f)
                     )
                 )
             )
     ) {
+        // Soft playful clay-like ambient bubbles in background
+        Box(
+            modifier = Modifier
+                .offset(x = (-60).dp, y = (-30).dp)
+                .size(220.dp)
+                .blur(75.dp)
+                .background(
+                    color = primary.copy(alpha = 0.16f),
+                    shape = CircleShape
+                )
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 70.dp, y = 40.dp)
+                .size(240.dp)
+                .blur(85.dp)
+                .background(
+                    color = secondary.copy(alpha = 0.12f),
+                    shape = CircleShape
+                )
+        )
         content()
     }
 }
 
-private fun Modifier.neumorphicShadow(
+private fun Modifier.clayShadow(
     cornerRadius: Dp,
-    highlightColor: Color,
     shadowColor: Color,
-    shadowOffset: Dp = 5.dp,
-    blurRadius: Dp = 10.dp,
-    debossed: Boolean = false
-): Modifier = if (debossed) {
-    this
-} else {
-    this.drawBehind {
-        val radiusPx = cornerRadius.toPx()
-        val offsetPx = shadowOffset.toPx()
-        val blurPx = blurRadius.toPx()
+    offsetX: Dp,
+    offsetY: Dp,
+    blurRadius: Dp
+): Modifier = this.drawBehind {
+    val radiusPx = cornerRadius.toPx()
+    val dx = offsetX.toPx()
+    val dy = offsetY.toPx()
+    val blurPx = blurRadius.toPx()
 
-        drawIntoCanvas { canvas ->
-            val lightPaint = Paint().apply {
-                asFrameworkPaint().apply {
-                    isAntiAlias = true
-                    color = highlightColor.toArgb()
-                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-                }
+    drawIntoCanvas { canvas ->
+        val shadowPaint = Paint().apply {
+            asFrameworkPaint().apply {
+                isAntiAlias = true
+                color = shadowColor.toArgb()
+                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
             }
-            val darkPaint = Paint().apply {
-                asFrameworkPaint().apply {
-                    isAntiAlias = true
-                    color = shadowColor.toArgb()
-                    maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-                }
-            }
-
-            // Top-left soft light extrusion
-            canvas.drawRoundRect(
-                left = -offsetPx,
-                top = -offsetPx,
-                right = size.width - offsetPx,
-                bottom = size.height - offsetPx,
-                radiusX = radiusPx,
-                radiusY = radiusPx,
-                paint = lightPaint
-            )
-
-            // Bottom-right soft depth shadow
-            canvas.drawRoundRect(
-                left = offsetPx,
-                top = offsetPx,
-                right = size.width + offsetPx,
-                bottom = size.height + offsetPx,
-                radiusX = radiusPx,
-                radiusY = radiusPx,
-                paint = darkPaint
-            )
         }
+        canvas.drawRoundRect(
+            left = dx,
+            top = dy,
+            right = size.width + dx,
+            bottom = size.height + dy,
+            radiusX = radiusPx,
+            radiusY = radiusPx,
+            paint = shadowPaint
+        )
     }
 }
 
@@ -115,11 +121,11 @@ fun GlassCard(
     debossed: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    // Chunkier, puffier corners characteristic of Claymorphism
+    val clayRadius = (cornerRadius + 6.dp).coerceAtLeast(22.dp)
+    val shape = RoundedCornerShape(clayRadius)
     val bg = MaterialTheme.colorScheme.background
     val surf = MaterialTheme.colorScheme.surface
-    val highlightColor = lerp(surf, Color.White, 0.16f)
-    val shadowColor = lerp(bg, Color.Black, 0.65f)
 
     val resolvedBase = if (containerColor != Color.Unspecified) {
         containerColor.compositeOver(surf)
@@ -127,62 +133,68 @@ fun GlassCard(
         surf
     }
 
-    val surfaceBrush = if (debossed) {
-        Brush.linearGradient(
-            colors = listOf(
-                lerp(resolvedBase, Color.Black, 0.24f),
-                lerp(resolvedBase, Color.Black, 0.06f)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            colors = listOf(
-                lerp(resolvedBase, Color.White, 0.06f),
-                lerp(resolvedBase, Color.Black, 0.10f)
-            )
-        )
-    }
+    val outerShadow = lerp(bg, Color.Black, 0.78f).copy(alpha = if (debossed) 0.45f else 0.72f)
+    val innerHighlight = lerp(resolvedBase, Color.White, if (debossed) 0.08f else 0.20f)
+    val innerShade = lerp(resolvedBase, Color.Black, if (debossed) 0.26f else 0.34f)
 
-    val resolvedBorder = when {
-        borderColor != Color.Unspecified -> BorderStroke(1.25.dp, borderColor)
-        debossed -> BorderStroke(
-            width = 1.25.dp,
+    // Puffy 3D clay pillow gradient (bright top-left dome -> rich clay body -> shaded bottom-right)
+    val clayBodyBrush = Brush.linearGradient(
+        colors = if (debossed) {
+            listOf(
+                lerp(resolvedBase, Color.Black, 0.16f),
+                resolvedBase,
+                innerHighlight
+            )
+        } else {
+            listOf(
+                innerHighlight,
+                resolvedBase,
+                innerShade
+            )
+        }
+    )
+
+    val clayBorder = if (borderColor != Color.Unspecified) {
+        BorderStroke(
+            width = 2.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    shadowColor.copy(alpha = 0.85f),
-                    resolvedBase,
-                    highlightColor.copy(alpha = 0.75f)
+                    Color.White.copy(alpha = 0.34f),
+                    borderColor,
+                    borderColor.copy(alpha = 0.70f)
                 )
             )
         )
-        else -> BorderStroke(
-            width = 1.dp,
+    } else {
+        BorderStroke(
+            width = 2.dp,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    highlightColor.copy(alpha = 0.75f),
-                    Color.Transparent,
-                    shadowColor.copy(alpha = 0.55f)
+                    Color.White.copy(alpha = if (debossed) 0.10f else 0.28f),
+                    Color.White.copy(alpha = 0.06f),
+                    Color.Black.copy(alpha = 0.26f)
                 )
             )
         )
     }
 
     Surface(
-        modifier = modifier.neumorphicShadow(
-            cornerRadius = cornerRadius,
-            highlightColor = highlightColor.copy(alpha = 0.65f),
-            shadowColor = shadowColor.copy(alpha = 0.88f),
-            debossed = debossed
+        modifier = modifier.clayShadow(
+            cornerRadius = clayRadius,
+            shadowColor = outerShadow,
+            offsetX = if (debossed) 2.dp else 6.dp,
+            offsetY = if (debossed) 3.dp else 9.dp,
+            blurRadius = if (debossed) 6.dp else 14.dp
         ),
         shape = shape,
         color = resolvedBase,
-        border = resolvedBorder,
+        border = clayBorder,
         shadowElevation = 0.dp
     ) {
         Box(
             modifier = Modifier
                 .clip(shape)
-                .background(surfaceBrush),
+                .background(clayBodyBrush),
             propagateMinConstraints = true
         ) {
             Column(modifier = Modifier.padding(contentPadding)) {
