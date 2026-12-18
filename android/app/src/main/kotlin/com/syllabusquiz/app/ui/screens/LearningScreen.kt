@@ -1,5 +1,8 @@
 package com.syllabusquiz.app.ui.screens
 
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.syllabusquiz.app.ui.components.GlassCard
@@ -328,19 +332,12 @@ fun LearningScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 cornerRadius = 16.dp,
-                contentPadding = 14.dp
+                contentPadding = 6.dp
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Text(
-                        text = aiResponse,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White
-                    )
-                }
+                MathResponseWebView(
+                    contentText = aiResponse,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         } else {
             GlassCard(
@@ -373,11 +370,15 @@ private suspend fun callLockedGeminiTutor(
         1. You MUST ONLY answer study questions directly related to the syllabus above.
         2. If the student asks ANYTHING unrelated to this syllabus or unrelated to academic studies (such as casual chat, jokes, movies, personal advice, unrelated coding, politics, etc.), DO NOT answer it. Reply ONLY with:
            "I am locked to your course syllabi only. Please ask about a topic from ${syllabus.courseCode} or another course in your syllabus."
-        3. For valid syllabus topics, structure your answer clearly as:
-           📌 LOCKED TOPIC: [Course Code & matched Unit/Topic]
-           📖 DETAILED EXPLANATION: [Elaborate, crystal-clear explanation with examples]
-           🎯 PIN-POINT EXAM BULLETS: [Crisp, high-yield points to memorize]
-           ⚠️ MCQ TIPS & TRAPS: [Specific MCQ tricks, edge cases, and common traps exam setters use]
+        3. For valid syllabus topics, use clean punctuation (proper commas, apostrophes, spacing) and write ALL mathematical formulas, variables, sets, congruences, powers, fractions, and symbols in proper LaTeX (single dollar signs for inline, double dollar signs for display). Structure your answer clearly with these headings:
+           ### LOCKED TOPIC
+           [Course Code & matched Unit/Topic]
+           ### DETAILED EXPLANATION
+           [Elaborate, crystal-clear explanation with step-by-step math/examples]
+           ### PIN-POINT EXAM BULLETS
+           [Crisp, high-yield bullet points to memorize]
+           ### MCQ TIPS & TRAPS
+           [Specific MCQ tricks, edge cases, and common traps exam setters use]
     """.trimIndent()
 
     val payload = JSONObject().apply {
@@ -427,4 +428,134 @@ private suspend fun callLockedGeminiTutor(
         }
     }
     throw RuntimeException(lastError)
+}
+
+@Composable
+private fun MathResponseWebView(
+    contentText: String,
+    modifier: Modifier = Modifier
+) {
+    val htmlDoc = remember(contentText) {
+        val escaped = contentText
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+        val lines = escaped.lines()
+        val bodyHtml = buildString {
+            var inList = false
+            for (raw in lines) {
+                val t = raw.trim()
+                if (t.startsWith("### ") || t.startsWith("## ") || t.startsWith("# ")) {
+                    if (inList) { append("</ul>"); inList = false }
+                    val h = t.removePrefix("### ").removePrefix("## ").removePrefix("# ")
+                    append("<h3>$h</h3>")
+                } else if (t.startsWith("- ") || t.startsWith("* ") || t.startsWith("• ")) {
+                    if (!inList) { append("<ul>"); inList = true }
+                    val item = t.drop(2)
+                        .replace(Regex("\\*\\*(.+?)\\*\\*"), "<strong>$1</strong>")
+                        .replace(Regex("`([^`]+)`"), "<code>$1</code>")
+                    append("<li>$item</li>")
+                } else if (t.isEmpty()) {
+                    if (inList) { append("</ul>"); inList = false }
+                    append("<div class='sp'></div>")
+                } else {
+                    if (inList) { append("</ul>"); inList = false }
+                    val p = t
+                        .replace(Regex("\\*\\*(.+?)\\*\\*"), "<strong>$1</strong>")
+                        .replace(Regex("`([^`]+)`"), "<code>$1</code>")
+                    append("<p>$p</p>")
+                }
+            }
+            if (inList) append("</ul>")
+        }
+
+        """
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8"/>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+          <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+          <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+          <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+          <style>
+            * { box-sizing: border-box; }
+            body {
+              margin: 0;
+              padding: 10px 12px;
+              background: transparent;
+              color: #F8FAFC;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+              font-size: 13.5px;
+              line-height: 1.62;
+              text-align: left;
+              word-wrap: break-word;
+            }
+            h3 {
+              margin: 12px 0 6px;
+              font-size: 13px;
+              letter-spacing: 0.05em;
+              text-transform: uppercase;
+              color: #2DD4BF;
+              border-bottom: 1px solid rgba(45, 212, 191, 0.25);
+              padding-bottom: 3px;
+            }
+            p { margin: 4px 0; }
+            ul { margin: 4px 0 8px 18px; padding: 0; }
+            li { margin: 4px 0; }
+            strong { color: #93C5FD; }
+            code {
+              background: rgba(255,255,255,0.09);
+              padding: 1px 5px;
+              border-radius: 4px;
+              font-family: monospace;
+              font-size: 12.5px;
+              color: #FDE68A;
+            }
+            .sp { height: 6px; }
+            .katex { font-size: 1.05em; color: #FFFFFF; }
+            .katex-display { overflow-x: auto; overflow-y: hidden; padding: 6px 0; margin: 6px 0; }
+          </style>
+        </head>
+        <body>
+          $bodyHtml
+          <script>
+            function renderMath() {
+              if (typeof renderMathInElement === 'function') {
+                renderMathInElement(document.body, {
+                  delimiters: [
+                    { left: '$$', right: '$$', display: true },
+                    { left: '$', right: '$', display: false },
+                    { left: '\\(', right: '\\)', display: false },
+                    { left: '\\[', right: '\\]', display: true }
+                  ],
+                  throwOnError: false
+                });
+              }
+            }
+            document.addEventListener('DOMContentLoaded', renderMath);
+            window.addEventListener('load', renderMath);
+            setTimeout(renderMath, 150);
+          </script>
+        </body>
+        </html>
+        """.trimIndent()
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            WebView(ctx).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                webChromeClient = WebChromeClient()
+                webViewClient = WebViewClient()
+                loadDataWithBaseURL("https://cdn.jsdelivr.net/", htmlDoc, "text/html", "UTF-8", null)
+            }
+        },
+        update = { webView ->
+            webView.loadDataWithBaseURL("https://cdn.jsdelivr.net/", htmlDoc, "text/html", "UTF-8", null)
+        }
+    )
 }

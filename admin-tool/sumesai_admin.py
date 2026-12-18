@@ -78,7 +78,7 @@ class SumesaiAdminApp(tk.Tk):
         style.configure("Header.TLabel", background="#0B1020", foreground="#2DD4BF", font=("Segoe UI", 11, "bold"))
         style.configure("TButton", font=("Segoe UI", 9, "bold"), padding=4)
         style.configure("TNotebook", background="#0B1020", borderwidth=0)
-        style.configure("TNotebook.Tab", background="#141C33", foreground="#94A3B8", padding=(8, 4))
+        style.configure("TNotebook.Tab", background="#141C33", foreground="#94A3B8", padding=(5, 4))
         style.map("TNotebook.Tab", background=[("selected", "#4F46E5")], foreground=[("selected", "#FFFFFF")])
 
         ttk.Label(self, text="SUMESAI Admin (340x340)", style="Header.TLabel").pack(pady=(8, 4))
@@ -219,6 +219,13 @@ class SumesaiAdminApp(tk.Tk):
         self.syllabus_text = tk.Text(t4, height=4, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 8))
         self.syllabus_text.pack(fill="both", expand=True, padx=8, pady=2)
         ttk.Button(t4, text="Generate & Upload Quiz", command=self.generate_and_upload_quiz).pack(fill="x", padx=8, pady=(2, 4))
+
+        # Tab 5: Users Log
+        t5 = ttk.Frame(nb)
+        nb.add(t5, text="Users Log")
+        self.users_log_box = tk.Text(t5, bg="#141C33", fg="#E2E8F0", relief="flat", font=("Consolas", 8))
+        self.users_log_box.pack(fill="both", expand=True, padx=8, pady=(6, 4))
+        ttk.Button(t5, text="Refresh Users Log", command=self.refresh_users_log).pack(fill="x", padx=8, pady=(0, 4))
 
         self.status_lbl = ttk.Label(self, text="Ready", foreground="#94A3B8")
         self.status_lbl.pack(pady=(0, 6))
@@ -929,6 +936,33 @@ class SumesaiAdminApp(tk.Tk):
         s_btn_row.pack(fill="x", padx=12, pady=(0, 10))
         ttk.Button(s_btn_row, text="Browse File (.txt/.pdf)", command=pick_syl_file).pack(side="left", expand=True, fill="x", padx=(0, 4))
         ttk.Button(s_btn_row, text="Save Hidden Syllabus", command=save_syl).pack(side="left", expand=True, fill="x", padx=(4, 0))
+
+    def refresh_users_log(self):
+        def task():
+            try:
+                self.set_status("Loading users log...")
+                url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/ai_search_logs?pageSize=100"
+                req = urllib.request.Request(url, headers={"Authorization": f"Bearer {get_token()}"})
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    docs = json.loads(r.read().decode("utf-8")).get("documents", [])
+                rows = []
+                for d in docs:
+                    f = d.get("fields", {})
+                    ts = int(f.get("timestampMs", {}).get("integerValue", 0) or 0)
+                    usr = f.get("userName", {}).get("stringValue", "Guest")
+                    yr = f.get("userYear", {}).get("integerValue", "?")
+                    course = f.get("matchedCourse", {}).get("stringValue", "")
+                    q = f.get("query", {}).get("stringValue", "")
+                    t_str = time.strftime("%m-%d %H:%M", time.localtime(ts / 1000)) if ts else ""
+                    rows.append((ts, f"[{t_str}] {usr} (Yr {yr}) [{course}]: {q}"))
+                rows.sort(key=lambda x: x[0], reverse=True)
+                txt = "\n".join(r[1] for r in rows) if rows else "No AI searches logged yet."
+                self.after(0, lambda: (self.users_log_box.delete("1.0", "end"), self.users_log_box.insert("1.0", txt)))
+                self.set_status(f"Loaded {len(rows)} user logs")
+            except Exception as e:
+                self.set_status("Error")
+                self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
+        self.run_bg(task)
 
     def open_ai_searches(self):
         win = tk.Toplevel(self)

@@ -64,6 +64,15 @@ rules_version = '2';
 // Fields (published via Admin SDK only):
 //   - Admin-published learning syllabus fields (client writes denied)
 //
+// Collection: ai_search_logs
+// Document ID: {logId} (auto-generated)
+// Fields (append-only by students/guests; read/update/delete denied for clients):
+//   - query: string (required, 1..500 chars) - Student search query
+//   - timestampMs: int (required, > 0) - Client epoch timestamp in milliseconds
+//   - userName: string (optional, 1..100 chars) - Student name or "Guest"
+//   - userYear: int (optional, 0..20) - Student academic year
+//   - matchedCourse: string (optional, 1..100 chars) - Matched course code or "UNMATCHED"
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -181,6 +190,23 @@ service cloud.firestore {
         data.answers.size() <= 1000;
     }
 
+    function isValidAiSearchLog(data) {
+      return hasOnlyAllowedFields([
+          'userName',
+          'userYear',
+          'query',
+          'matchedCourse',
+          'timestampMs'
+        ]) &&
+        hasRequiredFields(['query', 'timestampMs']) &&
+        validStringLength('query', 1, 500) &&
+        data.timestampMs is int &&
+        data.timestampMs > 0 &&
+        isValidOptionalString('userName', 1, 100) &&
+        (!('userYear' in data) || (data.userYear is int && data.userYear >= 0 && data.userYear <= 20)) &&
+        isValidOptionalString('matchedCourse', 1, 100);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -238,6 +264,13 @@ service cloud.firestore {
     match /learning_syllabi/{docId} {
       allow read: if true;
       allow write: if false;
+    }
+
+    // AI search logs: append-only by students (including guests); read/update/delete denied for clients
+    match /ai_search_logs/{logId} {
+      allow read: if false;
+      allow create: if isValidAiSearchLog(request.resource.data);
+      allow update, delete: if false;
     }
 
     // Default deny all other paths
