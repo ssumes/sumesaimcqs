@@ -518,6 +518,7 @@ fun SubjectsScreen(
             } else if (bottomTab == 2) {
                 LearningScreen(
                     userName = userName,
+                    userYear = userYear,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)

@@ -153,8 +153,11 @@ class SumesaiAdminApp(tk.Tk):
         ttk.Button(t3, text="Create Subject", command=self.create_subject).pack(fill="x", padx=8, pady=4)
         self.year_info = tk.Label(t3, text="Click Refresh for Year 1-4 counts", bg="#141C33", fg="#E2E8F0", justify="left", anchor="nw", padx=8, pady=6, font=("Segoe UI", 8))
         self.year_info.pack(fill="both", expand=True, padx=8, pady=2)
-        ttk.Button(t3, text="Refresh Year Counts", command=self.load_years).pack(fill="x", padx=8, pady=(2, 2))
-        ttk.Button(t3, text="Add Learning Syllabus", command=self.open_syllabus_manager).pack(fill="x", padx=8, pady=(0, 4))
+        y_btn_row = ttk.Frame(t3)
+        y_btn_row.pack(fill="x", padx=8, pady=(2, 2))
+        ttk.Button(y_btn_row, text="Refresh", command=self.load_years).pack(side="left", expand=True, fill="x", padx=(0, 2))
+        ttk.Button(y_btn_row, text="Syllabi", command=self.open_syllabus_manager).pack(side="left", expand=True, fill="x", padx=2)
+        ttk.Button(y_btn_row, text="AI Logs", command=self.open_ai_searches).pack(side="left", expand=True, fill="x", padx=(2, 0))
 
         # Tab 4: Generate Quiz with Gemini
         t4 = ttk.Frame(nb)
@@ -873,6 +876,26 @@ class SumesaiAdminApp(tk.Tk):
         syl_txt = tk.Text(win, height=12, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 9))
         syl_txt.pack(fill="both", expand=True, padx=12, pady=(0, 8))
 
+        def pick_syl_file():
+            path = filedialog.askopenfilename(filetypes=[("Syllabus", "*.txt *.md *.pdf"), ("All files", "*.*")])
+            if not path:
+                return
+            try:
+                if path.lower().endswith(".pdf"):
+                    try:
+                        import pypdf
+                        reader = pypdf.PdfReader(path)
+                        txt = "\n".join(p.extract_text() or "" for p in reader.pages)
+                    except Exception:
+                        messagebox.showwarning("PDF", "Install pypdf or paste text / use .txt file.")
+                        return
+                else:
+                    txt = open(path, "r", encoding="utf-8", errors="ignore").read()
+                syl_txt.delete("1.0", "end")
+                syl_txt.insert("1.0", txt.strip())
+            except Exception as e:
+                messagebox.showerror("File Error", str(e))
+
         def save_syl():
             c = code_ent.get().strip().upper()
             t = title_ent.get().strip() or c
@@ -902,7 +925,50 @@ class SumesaiAdminApp(tk.Tk):
                     self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
             self.run_bg(task)
 
-        ttk.Button(win, text="Save Hidden Syllabus", command=save_syl).pack(fill="x", padx=12, pady=(0, 10))
+        s_btn_row = ttk.Frame(win)
+        s_btn_row.pack(fill="x", padx=12, pady=(0, 10))
+        ttk.Button(s_btn_row, text="Browse File (.txt/.pdf)", command=pick_syl_file).pack(side="left", expand=True, fill="x", padx=(0, 4))
+        ttk.Button(s_btn_row, text="Save Hidden Syllabus", command=save_syl).pack(side="left", expand=True, fill="x", padx=(4, 0))
+
+    def open_ai_searches(self):
+        win = tk.Toplevel(self)
+        win.title("AI Search Logs")
+        win.geometry("520x440")
+        win.configure(bg="#0B1020")
+
+        ttk.Label(win, text="Student AI Search History", style="Header.TLabel").pack(pady=(8, 4))
+        box = tk.Text(win, bg="#141C33", fg="#E2E8F0", relief="flat", font=("Consolas", 9))
+        box.pack(fill="both", expand=True, padx=12, pady=(0, 8))
+
+        def load_logs():
+            def task():
+                try:
+                    self.set_status("Loading AI search logs...")
+                    url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/ai_search_logs?pageSize=100"
+                    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {get_token()}"})
+                    with urllib.request.urlopen(req, timeout=15) as r:
+                        docs = json.loads(r.read().decode("utf-8")).get("documents", [])
+                    rows = []
+                    for d in docs:
+                        f = d.get("fields", {})
+                        ts = int(f.get("timestampMs", {}).get("integerValue", 0) or 0)
+                        usr = f.get("userName", {}).get("stringValue", "Guest")
+                        yr = f.get("userYear", {}).get("integerValue", "?")
+                        course = f.get("matchedCourse", {}).get("stringValue", "")
+                        q = f.get("query", {}).get("stringValue", "")
+                        t_str = time.strftime("%m-%d %H:%M", time.localtime(ts / 1000)) if ts else ""
+                        rows.append((ts, f"[{t_str}] {usr} (Yr {yr}) [{course}]: {q}"))
+                    rows.sort(key=lambda x: x[0], reverse=True)
+                    txt = "\n".join(r[1] for r in rows) if rows else "No AI searches logged yet."
+                    self.after(0, lambda: (box.delete("1.0", "end"), box.insert("1.0", txt)))
+                    self.set_status(f"Loaded {len(rows)} AI searches")
+                except Exception as e:
+                    self.set_status("Error")
+                    self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
+            self.run_bg(task)
+
+        ttk.Button(win, text="Refresh AI Searches", command=load_logs).pack(fill="x", padx=12, pady=(0, 10))
+        load_logs()
 
 
 if __name__ == "__main__":

@@ -63,6 +63,7 @@ private data class HiddenSyllabus(
 @Composable
 fun LearningScreen(
     userName: String = "",
+    userYear: Int = 1,
     modifier: Modifier = Modifier
 ) {
     var hiddenSyllabi by remember { mutableStateOf<List<HiddenSyllabus>>(emptyList()) }
@@ -142,6 +143,20 @@ fun LearningScreen(
                 }
 
                 val matched = matchSyllabus(q)
+                try {
+                    FirebaseFirestore.getInstance()
+                        .collection("ai_search_logs")
+                        .add(
+                            mapOf(
+                                "userName" to userName.ifBlank { "Guest" },
+                                "userYear" to userYear,
+                                "query" to q,
+                                "matchedCourse" to (matched?.courseCode ?: "UNMATCHED"),
+                                "timestampMs" to System.currentTimeMillis()
+                            )
+                        )
+                } catch (_: Exception) {
+                }
                 if (matched == null) {
                     aiResponse = "I am locked to your course syllabi only. Please enter a valid course code or syllabus topic (e.g. MTH401 Dijkstra, INT335 SCAMPER, CHE110 Biodiversity)."
                     isLoading = false
