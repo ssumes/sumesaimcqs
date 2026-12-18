@@ -161,11 +161,6 @@ fun LearningScreen(
                         )
                 } catch (_: Exception) {
                 }
-                if (matched == null) {
-                    aiResponse = "I am locked to your course syllabi only. Please enter a valid course code or syllabus topic (e.g. MTH401 Dijkstra, INT335 SCAMPER, CHE110 Biodiversity)."
-                    isLoading = false
-                    return@launch
-                }
                 lockedSyllabus = matched
 
                 val apiKey = FirebaseRemoteConfig.getInstance().getString("gemini_api_key").trim()
@@ -232,7 +227,7 @@ fun LearningScreen(
                         onValueChange = { query = it },
                         placeholder = {
                             Text(
-                                "Ask course code or topic (e.g. MTH401, Dijkstra)...",
+                                "Ask anything or search a course/topic...",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         },
@@ -346,7 +341,7 @@ fun LearningScreen(
                 contentPadding = 14.dp
             ) {
                 Text(
-                    text = "Search any course code or topic from your studies.\n\nSUMESAI AI will lock onto that syllabus and explain it elaborately with:\n• Pin-point exam concepts\n• MCQ tips & tricks\n• Common exam traps to avoid",
+                    text = "Ask anything or search any course code/topic.\n\nSUMESAI AI will answer your question clearly with:\n• Detailed explanations & examples\n• Pin-point notes & math formulas\n• Tips & tricks when applicable",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.75f)
                 )
@@ -357,29 +352,28 @@ fun LearningScreen(
 
 private suspend fun callLockedGeminiTutor(
     apiKey: String,
-    syllabus: HiddenSyllabus,
+    syllabus: HiddenSyllabus?,
     userQuery: String
 ): String = withContext(Dispatchers.IO) {
-    val systemPrompt = """
-        You are SUMESAI Study Tutor. You are STRICTLY LOCKED to the official syllabus below:
+    val systemPrompt = if (syllabus != null) {
+        """
+        You are SUMESAI AI Assistant. Use the matched course syllabus below as your primary reference when relevant, and answer whatever the user asks thoroughly and clearly.
         Course: ${syllabus.courseCode} - ${syllabus.courseTitle}
         Syllabus:
         ${syllabus.syllabusText}
 
-        STRICT RULES:
-        1. You MUST ONLY answer study questions directly related to the syllabus above.
-        2. If the student asks ANYTHING unrelated to this syllabus or unrelated to academic studies (such as casual chat, jokes, movies, personal advice, unrelated coding, politics, etc.), DO NOT answer it. Reply ONLY with:
-           "I am locked to your course syllabi only. Please ask about a topic from ${syllabus.courseCode} or another course in your syllabus."
-        3. For valid syllabus topics, use clean punctuation (proper commas, apostrophes, spacing) and write ALL mathematical formulas, variables, sets, congruences, powers, fractions, and symbols in proper LaTeX (single dollar signs for inline, double dollar signs for display). Structure your answer clearly with these headings:
-           ### LOCKED TOPIC
-           [Course Code & matched Unit/Topic]
-           ### DETAILED EXPLANATION
-           [Elaborate, crystal-clear explanation with step-by-step math/examples]
-           ### PIN-POINT EXAM BULLETS
-           [Crisp, high-yield bullet points to memorize]
-           ### MCQ TIPS & TRAPS
-           [Specific MCQ tricks, edge cases, and common traps exam setters use]
-    """.trimIndent()
+        Use clean punctuation (proper commas, apostrophes, spacing) and write ALL mathematical formulas, variables, sets, congruences, powers, fractions, and symbols in proper LaTeX (single dollar signs for inline, double dollar signs for display). Structure syllabus answers clearly with headings like:
+        ### TOPIC
+        ### DETAILED EXPLANATION
+        ### PIN-POINT EXAM BULLETS
+        ### MCQ TIPS & TRAPS
+        """.trimIndent()
+    } else {
+        """
+        You are SUMESAI AI Assistant. Answer whatever the user asks clearly, accurately, and helpfully.
+        Use clean punctuation (proper commas, apostrophes, spacing) and write ALL mathematical formulas, variables, sets, powers, fractions, and symbols in proper LaTeX (single dollar signs for inline, double dollar signs for display).
+        """.trimIndent()
+    }
 
     val payload = JSONObject().apply {
         put("systemInstruction", JSONObject().apply {

@@ -16,3 +16,6 @@ firebase-debug.log
 *service-account*.json
 .env
 .env.*
+
+admin-tool/
+releases/*.exe
