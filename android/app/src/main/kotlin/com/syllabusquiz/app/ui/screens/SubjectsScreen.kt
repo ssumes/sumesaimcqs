@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
@@ -443,6 +444,19 @@ fun SubjectsScreen(
                         )
                     )
                     NavigationBarItem(
+                        selected = bottomTab == 2,
+                        onClick = { bottomTab = 2 },
+                        icon = { Icon(Icons.Default.School, contentDescription = "Learning") },
+                        label = { Text("Learning") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFF7C8CFF),
+                            selectedTextColor = Color(0xFF7C8CFF),
+                            unselectedIconColor = Color.White.copy(alpha = 0.6f),
+                            unselectedTextColor = Color.White.copy(alpha = 0.6f),
+                            indicatorColor = Color(0xFF7C8CFF).copy(alpha = 0.16f)
+                        )
+                    )
+                    NavigationBarItem(
                         selected = bottomTab == 1,
                         onClick = { bottomTab = 1 },
                         icon = { Icon(Icons.Default.Newspaper, contentDescription = "Updates") },
@@ -497,6 +511,13 @@ fun SubjectsScreen(
             if (bottomTab == 1) {
                 UpdatesFeedScreen(
                     newsUpdates = newsUpdates,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            } else if (bottomTab == 2) {
+                LearningScreen(
+                    userName = userName,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)

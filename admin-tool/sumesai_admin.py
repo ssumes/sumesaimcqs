@@ -153,7 +153,8 @@ class SumesaiAdminApp(tk.Tk):
         ttk.Button(t3, text="Create Subject", command=self.create_subject).pack(fill="x", padx=8, pady=4)
         self.year_info = tk.Label(t3, text="Click Refresh for Year 1-4 counts", bg="#141C33", fg="#E2E8F0", justify="left", anchor="nw", padx=8, pady=6, font=("Segoe UI", 8))
         self.year_info.pack(fill="both", expand=True, padx=8, pady=2)
-        ttk.Button(t3, text="Refresh Year Counts", command=self.load_years).pack(fill="x", padx=8, pady=(2, 4))
+        ttk.Button(t3, text="Refresh Year Counts", command=self.load_years).pack(fill="x", padx=8, pady=(2, 2))
+        ttk.Button(t3, text="Add Learning Syllabus", command=self.open_syllabus_manager).pack(fill="x", padx=8, pady=(0, 4))
 
         # Tab 4: Generate Quiz with Gemini
         t4 = ttk.Frame(nb)
@@ -596,6 +597,20 @@ class SumesaiAdminApp(tk.Tk):
                     }, method="PATCH")
                     with urllib.request.urlopen(q_req, timeout=20) as r:
                         r.read()
+                # Also save/append syllabus into hidden learning_syllabi for the AI Learning tab
+                try:
+                    c_slug = "".join(c.lower() if c.isalnum() else "-" for c in subj).strip("-")
+                    l_body = json.dumps({"fields": {
+                        "courseCode": {"stringValue": subj.upper()},
+                        "courseTitle": {"stringValue": quiz_title},
+                        "year": {"integerValue": str(yr)},
+                        "syllabusText": {"stringValue": syllabus},
+                        "updatedAtMs": {"integerValue": str(int(time.time() * 1000))},
+                    }}).encode("utf-8")
+                    l_url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/learning_syllabi/{c_slug}"
+                    urllib.request.urlopen(urllib.request.Request(l_url, data=l_body, headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}, method="PATCH"), timeout=15).read()
+                except Exception:
+                    pass
                 self.set_status(f"Live: {full_name} ({len(questions)} MCQs)!")
             except Exception as e:
                 self.set_status("Error")
@@ -833,6 +848,61 @@ class SumesaiAdminApp(tk.Tk):
         r_row.pack(fill="x", padx=12, pady=(4, 10))
         ttk.Button(r_row, text="Apply AI Theme", command=apply_ai_theme).pack(side="left", expand=True, fill="x", padx=(0, 4))
         ttk.Button(r_row, text="Reset Default", command=reset_theme).pack(side="left", expand=True, fill="x", padx=(4, 0))
+
+    def open_syllabus_manager(self):
+        win = tk.Toplevel(self)
+        win.title("Learning Syllabus Manager")
+        win.geometry("460x440")
+        win.configure(bg="#0B1020")
+
+        ttk.Label(win, text="Add Hidden Syllabus for AI Learning", style="Header.TLabel").pack(pady=(8, 4))
+        row1 = ttk.Frame(win)
+        row1.pack(fill="x", padx=12, pady=2)
+        ttk.Label(row1, text="Code:").pack(side="left")
+        code_ent = tk.Entry(row1, width=10, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat")
+        code_ent.pack(side="left", padx=(4, 8))
+        ttk.Label(row1, text="Title:").pack(side="left")
+        title_ent = tk.Entry(row1, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat")
+        title_ent.pack(side="left", expand=True, fill="x", padx=(4, 8))
+        ttk.Label(row1, text="Yr:").pack(side="left")
+        yr_cb = ttk.Combobox(row1, values=["1", "2", "3", "4"], width=2, state="readonly")
+        yr_cb.set("2")
+        yr_cb.pack(side="left")
+
+        ttk.Label(win, text="Complete Syllabus Text (hidden from students):").pack(anchor="w", padx=12, pady=(6, 2))
+        syl_txt = tk.Text(win, height=12, bg="#141C33", fg="#FFFFFF", insertbackground="#FFFFFF", relief="flat", font=("Segoe UI", 9))
+        syl_txt.pack(fill="both", expand=True, padx=12, pady=(0, 8))
+
+        def save_syl():
+            c = code_ent.get().strip().upper()
+            t = title_ent.get().strip() or c
+            y = yr_cb.get()
+            s = syl_txt.get("1.0", "end").strip()
+            if not c or not s:
+                messagebox.showwarning("Missing", "Enter Course Code and Syllabus Text.")
+                return
+            def task():
+                try:
+                    self.set_status(f"Saving syllabus {c}...")
+                    tok = get_token()
+                    slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in c).strip("-")
+                    body = json.dumps({"fields": {
+                        "courseCode": {"stringValue": c},
+                        "courseTitle": {"stringValue": t},
+                        "year": {"integerValue": str(y)},
+                        "syllabusText": {"stringValue": s},
+                        "updatedAtMs": {"integerValue": str(int(time.time() * 1000))},
+                    }}).encode("utf-8")
+                    url = f"https://firestore.googleapis.com/v1/projects/{PROJECT_ID}/databases/(default)/documents/learning_syllabi/{slug}"
+                    urllib.request.urlopen(urllib.request.Request(url, data=body, headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}, method="PATCH"), timeout=20).read()
+                    self.set_status(f"Saved syllabus {c}!")
+                    self.after(0, lambda: messagebox.showinfo("Saved", f"{c} syllabus saved for AI Learning!"))
+                except Exception as e:
+                    self.set_status("Error")
+                    self.after(0, lambda err=str(e): messagebox.showerror("Error", err))
+            self.run_bg(task)
+
+        ttk.Button(win, text="Save Hidden Syllabus", command=save_syl).pack(fill="x", padx=12, pady=(0, 10))
 
 
 if __name__ == "__main__":

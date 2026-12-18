@@ -59,6 +59,11 @@ rules_version = '2';
 // Fields (published via Admin SDK only):
 //   - Admin-published coding problem fields (client writes denied)
 //
+// Collection: learning_syllabi
+// Document ID: {docId}
+// Fields (published via Admin SDK only):
+//   - Admin-published learning syllabus fields (client writes denied)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -225,6 +230,12 @@ service cloud.firestore {
 
     // Coding problems: publicly readable by anyone (including guests); writes only via Admin SDK
     match /coding_problems/{problemId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Learning syllabi: publicly readable by anyone (including guests); writes only via Admin SDK
+    match /learning_syllabi/{docId} {
       allow read: if true;
       allow write: if false;
     }
