@@ -13,34 +13,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 
-// UI Style #3: Claymorphism (chunky, soft 3D clay-like shapes, playful and tactile)
-private val ClaymorphicColors = darkColorScheme(
-    primary = Color(0xFFA78BFA),
-    onPrimary = Color(0xFF1A1038),
-    primaryContainer = Color(0xFF3D2E73),
-    onPrimaryContainer = Color(0xFFEDE9FE),
-    secondary = Color(0xFF34D399),
-    onSecondary = Color(0xFF042B1E),
-    secondaryContainer = Color(0xFF154D3D),
-    onSecondaryContainer = Color(0xFFD1FAE5),
-    tertiary = Color(0xFFFDBA74),
-    onTertiary = Color(0xFF381E05),
-    background = Color(0xFF17132B),
-    surface = Color(0xFF28214A),
-    surfaceVariant = Color(0xFF322A5B),
-    onBackground = Color(0xFFFAF7FF),
-    onSurface = Color(0xFFFAF7FF),
-    onSurfaceVariant = Color(0xFFC4BBE0),
-    outline = Color(0x45FFFFFF),
-    outlineVariant = Color(0x28FFFFFF),
-    error = Color(0xFFFB7185)
+// UI Style #4: Skeuomorphism (realistic textures and shadows)
+private val SkeuomorphicColors = darkColorScheme(
+    primary = Color(0xFFE5A93C),
+    onPrimary = Color(0xFF221604),
+    primaryContainer = Color(0xFF4F3811),
+    onPrimaryContainer = Color(0xFFFFECC4),
+    secondary = Color(0xFF38C994),
+    onSecondary = Color(0xFF04261B),
+    secondaryContainer = Color(0xFF124234),
+    onSecondaryContainer = Color(0xFFCFFAEA),
+    tertiary = Color(0xFFD97706),
+    onTertiary = Color(0xFF291402),
+    background = Color(0xFF1A1614),
+    surface = Color(0xFF28221E),
+    surfaceVariant = Color(0xFF1E1916),
+    onBackground = Color(0xFFFBF8F3),
+    onSurface = Color(0xFFFBF8F3),
+    onSurfaceVariant = Color(0xFFC8BEB4),
+    outline = Color(0x45FFEAD2),
+    outlineVariant = Color(0x24FFEAD2),
+    error = Color(0xFFF87171)
 )
 
-private val ClayShapes = Shapes(
-    small = RoundedCornerShape(18.dp),
-    medium = RoundedCornerShape(26.dp),
-    large = RoundedCornerShape(32.dp),
-    extraLarge = RoundedCornerShape(36.dp)
+private val SkeuomorphicShapes = Shapes(
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp)
 )
 
 private val CompactTypography = Typography(
@@ -76,15 +76,15 @@ fun SumesaiTheme(
 ) {
     val colors = remember(themeKey) {
         val rc = try { FirebaseRemoteConfig.getInstance() } catch (_: Exception) { null }
-        val p = parseHexOrDefault(rc?.getString("theme_primary_hex").orEmpty(), Color(0xFFA78BFA))
-        val s = parseHexOrDefault(rc?.getString("theme_secondary_hex").orEmpty(), Color(0xFF34D399))
-        val bg = parseHexOrDefault(rc?.getString("theme_bg_hex").orEmpty(), Color(0xFF17132B))
-        val surf = parseHexOrDefault(rc?.getString("theme_surface_hex").orEmpty(), Color(0xFF28214A))
-        ClaymorphicColors.copy(primary = p, secondary = s, background = bg, surface = surf)
+        val p = parseHexOrDefault(rc?.getString("theme_primary_hex").orEmpty(), Color(0xFFE5A93C))
+        val s = parseHexOrDefault(rc?.getString("theme_secondary_hex").orEmpty(), Color(0xFF38C994))
+        val bg = parseHexOrDefault(rc?.getString("theme_bg_hex").orEmpty(), Color(0xFF1A1614))
+        val surf = parseHexOrDefault(rc?.getString("theme_surface_hex").orEmpty(), Color(0xFF28221E))
+        SkeuomorphicColors.copy(primary = p, secondary = s, background = bg, surface = surf)
     }
     MaterialTheme(
         colorScheme = colors,
-        shapes = ClayShapes,
+        shapes = SkeuomorphicShapes,
         typography = CompactTypography,
         content = content
     )
